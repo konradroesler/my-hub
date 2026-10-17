@@ -21,6 +21,11 @@ class Handler(SimpleHTTPRequestHandler):
             return None
         return super().send_head()
 
+    def end_headers(self):
+        # Browsers must revalidate (cheap 304s), so applet edits show up on every device
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
     def do_GET(self):
         if urlsplit(self.path).path == "/api/data":
             return self._send(200, DATA.read_bytes() if DATA.exists() else b"{}")
