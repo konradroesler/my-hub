@@ -245,8 +245,8 @@
 		<textarea id="noteText" placeholder="Notes…" aria-label="Note"></textarea>
 	</dialog>
 
-	<script>
-		const [S, save] = store('todoboard', {
+	<script type="module">
+		const [S, save] = await store('todoboard', {
 			showDone: true,
 			items: [
 				{id: 1, text: 'Double-click a todo to edit it', done: false, note: ''},
