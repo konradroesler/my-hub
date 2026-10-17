@@ -336,7 +336,7 @@
 		</section>
 	</main>
 
-	<script>
+	<script type="module">
 		const GROUPS = [
 			{
 				id: 'maj', name: 'Major', base: [0, 2, 4, 5, 7, 9, 11],
@@ -373,7 +373,7 @@
 		}
 
 		// --- settings ---------------------------------------------------------------
-		const [S, save] = store('tonstufen', {from: 0, to: 7, len: 16, leap: 0, norep: true, start1: false, bpm: 72, root: 'rand', oct: 3, modes: ['maj0', 'maj5']});
+		const [S, save] = await store('tonstufen', {from: 0, to: 7, len: 16, leap: 0, norep: true, start1: false, bpm: 72, root: 'rand', oct: 3, modes: ['maj0', 'maj5']});
 
 		// position p: 0 = degree 1, 7 = octave, negative = below the root
 		function label(p) {
@@ -596,7 +596,7 @@
 		});
 
 		// --- workouts: saved number sequences ---------------------------------------
-		const [W, saveW] = store('tonstufen-workouts', {list: []});
+		const [W, saveW] = await store('tonstufen-workouts', {list: []});
 		let activeWorkout = null;
 
 		// "1 3 5 8 5_ 1" -> positions; 5_ (or 5↓, -5) is degree 5 below the root
