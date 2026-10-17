@@ -2,24 +2,32 @@ import json
 import os
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
+from urllib.parse import urlsplit, unquote
 
-ROOT = Path(__file__).parent
-WEBSITE = ROOT / ".." / "repos" / "applets"
-DATA = ROOT / "data" / "data.json"
-DATA.parent.mkdir(exist_ok=True)
+HERE = Path(__file__).resolve().parent
+SITE = Path(os.environ.get("HUB_SITE", HERE.parent / "applets")).expanduser()
+DATA = Path(os.environ.get("HUB_DATA", HERE / "data")).expanduser() / "data.json"
+DATA.parent.mkdir(parents=True, exist_ok=True)
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=str(WEBSITE), **kwargs)
+        super().__init__(*args, directory=str(SITE), **kwargs)
+
+    def send_head(self):
+        # Never serve hidden paths like /.git or /.env from the repo
+        path = unquote(urlsplit(self.path).path)
+        if any(part.startswith(".") for part in path.split("/")):
+            self.send_error(404)
+            return None
+        return super().send_head()
 
     def do_GET(self):
-        if self.path == "/api/data":
-            self._send(200, DATA.read_bytes() if DATA.exists() else b"{}")
-        else:
-            super().do_GET()
+        if urlsplit(self.path).path == "/api/data":
+            return self._send(200, DATA.read_bytes() if DATA.exists() else b"{}")
+        super().do_GET() 
 
     def do_POST(self):
-        if self.path != "/api/data":
+        if urlsplit(self.path).path != "/api/data":
             return self._send(404, b'{"error":"not found"}')
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         try:
