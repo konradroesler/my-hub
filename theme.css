@@ -1,0 +1,32 @@
+/* Tonstufen theme: light by default, dark via <html data-theme="dark"> */
+:root {
+  color-scheme: light;
+  --bg: #f8f4ee;
+  --card: #fffdf9;
+  --ink: #4a4458;
+  --soft: #8d86a0;
+  --line: #ebe4f3;
+  --lav: #c9bdf0;
+  --lav-ink: #7b68c4;
+  --sage: #cfe5cc;
+  --sage-ink: #5e9a5a;
+  --peach: #fbd9c4;
+  --rose: #f6c9d6;
+  --shadow: 0 10px 40px -18px rgba(90, 70, 140, .35);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #221f29;
+  --card: #2c2835;
+  --ink: #ece6f5;
+  --soft: #9f97b3;
+  --line: #3a3546;
+  --lav: #5d5287;
+  --lav-ink: #b7a8f0;
+  --sage: #3f5a42;
+  --sage-ink: #9dd09a;
+  --peach: #6b4c3e;
+  --rose: #6b4054;
+  --shadow: 0 10px 40px -18px rgba(0, 0, 0, .6);
+}
+body { transition: background .25s, color .25s; }

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Applets</title>
+	<link rel="stylesheet" href="theme.css">
+	<link rel="stylesheet" href="base.css">
+	<script src="base.js"></script>
+	<style>
+		main {
+			max-width: 420px;
+		}
+
+		.launcher {
+			display: flex;
+			flex-direction: column;
+			gap: 18px;
+		}
+
+		a.card {
+			display: block;
+			margin: 0;
+			padding: 34px 24px;
+			text-align: center;
+			text-decoration: none;
+			color: var(--ink);
+			font-size: 1.35rem;
+			font-weight: 600;
+			border-top: 5px solid var(--tint, var(--line));
+			transition: transform .15s, filter .15s;
+		}
+
+		a.card:hover {
+			transform: translateY(-2px);
+			filter: brightness(.99);
+		}
+
+		a.card:active {
+			transform: scale(.98);
+		}
+
+		a.card:focus-visible {
+			outline: 2px solid var(--lav-ink);
+			outline-offset: 3px;
+		}
+	</style>
+</head>
+
+<body>
+	<main>
+		<header>
+			<h1>Applets</h1>
+			<div>
+				<button class="icon" id="theme" aria-label="Theme"></button>
+			</div>
+		</header>
+
+		<nav class="launcher" id="launcher"></nav>
+	</main>
+
+	<script>
+		// To add an applet: put it in <dir>/index.html and add an entry here.
+		// tint is one of: lav, sage, peach, rose.
+		const APPLETS = [
+			{name: 'To do', dir: 'todoboard', tint: 'sage'},
+			{name: 'Tonstufen', dir: 'tonstufen', tint: 'lav'},
+		];
+
+		initTheme($('theme'));
+
+		$('launcher').replaceChildren(...APPLETS.map(({name, dir, tint}) => {
+			const a = document.createElement('a');
+			a.className = 'card ' + (tint || '');
+			a.href = dir + '/index.html';
+			a.textContent = name;
+			return a;
+		}));
+	</script>
+</body>
+
+</html>
