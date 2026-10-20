@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Scratchpad</title>
+	<link rel="stylesheet" href="../theme.css">
+	<link rel="stylesheet" href="../base.css">
+	<script src="../base.js"></script>
+	<style>
+		textarea {
+			display: block;
+			width: 100%;
+			min-height: 60vh;
+			resize: vertical;
+			font: inherit;
+			color: var(--ink);
+			background: transparent;
+			border: 0;
+			outline: none;
+			padding: 0;
+		}
+
+		textarea::placeholder {
+			color: var(--soft);
+		}
+	</style>
+</head>
+
+<body>
+	<main>
+		<header>
+			<h1>Scratchpad</h1>
+			<div>
+				<button class="icon" id="theme" aria-label="Theme"></button>
+			</div>
+		</header>
+
+		<section class="card">
+			<textarea id="pad" placeholder="Thoughts…" aria-label="Scratchpad" autofocus></textarea>
+		</section>
+	</main>
+
+	<script type="module">
+		initTheme($('theme'));
+	</script>
+</body>
+
+</html>
