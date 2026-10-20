@@ -32,3 +32,14 @@ Rules:
 - Each applet keeps its data under its own top-level key, e.g. `data.todos`, `data.habits`.
 - Don't use `localStorage`, IndexedDB or cookies for persistent data. They're fine only for throwaway UI state (an open tab, a collapsed panel).
 - Handle a failed `fetch` gracefully (show a small "hub offline" message) instead of silently losing changes.
+
+## Applet design
+
+- Theme: every applet links the shared theme.css and takes all colors from its CSS custom properties. Don't hardcode colors in an applet; if a color is missing, add it to theme.css.
+- Palette: soft pastel colors.
+- Light and dark theme are both required. theme.css defines every color for both, switching with prefers-color-scheme. Check each new applet in both themes.
+- Layout: card-based and centered. Content sits in a single centered column with a max width; each tool or section is a card (padding, rounded corners, subtle shadow or border). It must also work at phone width without horizontal scrolling
+
+## Project structure
+
+Each applet lives inside it's own directory which name matches the name of the applet.
