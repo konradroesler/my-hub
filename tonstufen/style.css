@@ -1,0 +1,220 @@
+.meta {
+	text-align: center;
+}
+
+.key {
+	font-size: 1.6rem;
+	font-weight: 600;
+}
+
+select.bare {
+	font: inherit;
+	color: inherit;
+	background: transparent;
+	border: 0;
+	padding: 0 2px;
+	border-bottom: 2px dashed var(--lav);
+	border-radius: 0;
+	cursor: pointer;
+	appearance: none;
+}
+
+select.bare:hover {
+	border-bottom-color: var(--lav-ink);
+}
+
+select.bare option {
+	font-size: 1rem;
+	background: var(--card);
+}
+
+.formula {
+	text-align: center;
+	color: var(--soft);
+	font-size: .9rem;
+	margin-top: 4px;
+	word-spacing: .3em;
+}
+
+.seq {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 4px 2px;
+	margin: 30px 0 26px;
+	font-size: clamp(1.7rem, 5vw, 2.4rem);
+}
+
+.deg {
+	font: inherit;
+	color: inherit;
+	background: transparent;
+	border: 0;
+	cursor: pointer;
+	min-width: 1.45em;
+	padding: .15em .1em .1em;
+	border-radius: 14px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	transition: background .15s, transform .15s;
+}
+
+.deg:hover {
+	background: var(--line);
+}
+
+.deg.on {
+	background: var(--peach);
+	transform: translateY(-3px);
+}
+
+.deg.done {
+	opacity: .45;
+}
+
+.num {
+	position: relative;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.1;
+}
+
+.deg.low .num {
+	color: var(--sage-ink);
+}
+
+.deg.low .num::after {
+	content: "";
+	position: absolute;
+	left: 50%;
+	bottom: -.12em;
+	width: .13em;
+	height: .13em;
+	border-radius: 50%;
+	background: currentColor;
+	transform: translateX(-50%);
+}
+
+.deg.high .num {
+	color: var(--lav-ink);
+}
+
+.note {
+	font-size: .38em;
+	height: 1.4em;
+	margin-top: .25em;
+	color: var(--soft);
+	visibility: hidden;
+}
+
+.seq.reveal .note {
+	visibility: visible;
+}
+
+.groups {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+	gap: 14px;
+}
+
+.groups h3 {
+	margin: 0 0 6px;
+	font-size: .8rem;
+	letter-spacing: .05em;
+	text-transform: uppercase;
+	color: var(--lav-ink);
+	cursor: pointer;
+	user-select: none;
+}
+
+.groups label {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	font-size: .88rem;
+	padding: 1px 0;
+	cursor: pointer;
+}
+.wlist {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 10px 0 16px;
+}
+
+.wlist .empty {
+	color: var(--soft);
+	font-size: .85rem;
+}
+
+.wo {
+	display: inline-flex;
+	align-items: center;
+	max-width: 100%;
+	background: var(--bg);
+	border: 1px solid var(--line);
+	border-radius: 999px;
+}
+
+.wo.on {
+	background: var(--lav);
+	border-color: var(--lav);
+}
+
+.wo button {
+	font: inherit;
+	font-size: .88rem;
+	color: inherit;
+	background: transparent;
+	border: 0;
+	cursor: pointer;
+	padding: 4px 4px 4px 12px;
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	min-width: 0;
+}
+
+.wo small {
+	color: var(--soft);
+	font-variant-numeric: tabular-nums;
+	max-width: 14em;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.wo.on small {
+	color: inherit;
+	opacity: .7;
+}
+
+.wo button.x {
+	color: var(--soft);
+	padding: 4px 10px 4px 6px;
+}
+
+.wo button.x:hover {
+	color: var(--ink);
+}
+
+.wform {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+#wName {
+	flex: 1 1 120px;
+}
+
+#wSeq {
+	flex: 3 1 240px;
+	min-width: 0;
+}
+
+input.bad,
+input.bad:focus {
+	outline: 2px solid var(--rose);
+	outline-offset: -1px;
+}

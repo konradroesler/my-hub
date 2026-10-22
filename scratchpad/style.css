@@ -1,0 +1,16 @@
+textarea {
+	display: block;
+	width: 100%;
+	min-height: 60vh;
+	resize: vertical;
+	font: inherit;
+	color: var(--ink);
+	background: transparent;
+	border: 0;
+	outline: none;
+	padding: 0;
+}
+
+textarea::placeholder {
+	color: var(--soft);
+}

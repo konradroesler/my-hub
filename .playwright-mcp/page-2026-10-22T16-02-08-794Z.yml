@@ -1,0 +1,6 @@
+- main [ref=e2]:
+  - generic [ref=e3]:
+    - heading "Scratchpad" [level=1] [ref=e4]
+    - button "Theme" [ref=e6] [cursor=pointer]: ☀︎
+  - textbox "Scratchpad" [active] [ref=e8]:
+    - /placeholder: Thoughts…
