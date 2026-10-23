@@ -56,7 +56,8 @@ data/
 ### 3.2 Attachment file naming
 
 - The file name is `practice-<exercise-id>-<n>.pdf`. The `practice-` prefix is required because the folder is shared with other applets. `<exercise-id>` is the owning exercise's UUID, and `<n>` is a positive integer, ascending per exercise and starting at 1.
-- **Choosing `n`:** a new attachment gets `n = 1 + the highest n ever used for that exercise`. To make that possible, each exercise stores a counter, `nextAttachmentNumber` (§4.3). Numbers are never reused. If attachment 2 is removed, the next upload is still 3, not 2. This way a stale reference can never point at the wrong file.
+- **Choosing `n`:** a new attachment gets `n = 1 + the highest n ever used for that exercise`. To make that possible, each exercise stores a counter, `nextAttachmentNumber` (§4.3). Numbers that were ever saved in `data.json` are never reused. If attachment 2 is removed, the next upload is still 3, not 2. This way a stale reference can never point at the wrong file.
+- **Cancelled edits:** the counter is saved only together with the exercise. If an edit is cancelled after uploading, those uploads are deleted (§3.4) and the counter stays as it was, so the next edit may use the same `n` again. This is allowed, because that `n` was never referenced in `data.json`.
 - Only PDF files are accepted (MIME type `application/pdf`, extension `.pdf`). The server accepts any file, so the **client** MUST enforce this before uploading.
 - Exercises store only the file name. They never store an absolute path or the file contents.
 
@@ -82,7 +83,8 @@ const data = await load();          // whole data.json; {} if empty
 await save(data);                   // POST /api/data, replaces the whole file
 const [S, persist] = await store('practice', defaults);
                                     // S = data.practice (or defaults); persist() does
-                                    // load → set data.practice = S → save, queued
+                                    // load → set data.practice = S → save, queued;
+                                    // await persist() → true once written, false if not
 
 await listAttachments();            // ["practice-3f2a…-1.pdf", ...]
 await loadAttachment(name);         // Blob
@@ -251,6 +253,7 @@ type SessionItem = {
 
 - An item is `done` when its countdown reaches 0. It is `incomplete` when the session is stopped while the item is active.
 - A session is a **snapshot**. Later edits to the routine MUST NOT change existing sessions.
+- An item's `exerciseId` may refer to an exercise that was hard-deleted after the session was created (§5.3). Wherever such an item is shown, show the placeholder "This exercise has been deleted." instead of the exercise. Such an item is still played (§7.6).
 
 ### 4.6 LogEntry
 
@@ -266,7 +269,7 @@ type LogEntry = {
 };
 ```
 
-A log entry MUST be written whenever an item ends with `actualDurationSec > 0`, whether it ended as `done` or as `incomplete`.
+A log entry MUST be written whenever an item ends with `actualDurationSec > 0`, whether it ended as `done` or as `incomplete`. This includes items whose exercise was deleted (§4.5, §7.6). Their entry keeps the now dangling `exerciseId`, and it can be deleted by hand in the log view (§8.3).
 
 ---
 
@@ -285,7 +288,7 @@ A log entry MUST be written whenever an item ends with `actualDurationSec > 0`, 
   - tempo (optional group of three BPM fields)
   - PDF attachments (`<input type="file" accept="application/pdf" multiple>`; set a label for each; remove)
 
-  A new exercise's `id` is generated when the form opens, so that uploaded files can be named before the first save. Persistence follows §3.4.
+  The form (create and edit) is a modal dialog over the current page, which is dimmed behind a translucent backdrop. Cancel, a click outside the dialog, or Escape closes it and discards unsaved changes; the backdrop makes leaving the form a deliberate action. A new exercise's `id` is generated when the form opens, so that uploaded files can be named before the first save. Persistence follows §3.4.
 - **Practise this now.** Starts the player with an ad-hoc single-item session.
 - **Archive / unarchive.**
 
@@ -297,7 +300,7 @@ A log entry MUST be written whenever an item ends with `actualDurationSec > 0`, 
 - Only PDF files are accepted.
 
 ### 5.3 Deletion rules
-- **Exercise.** Hard deletion is allowed only if no routine slot and no log entry references it. Otherwise the UI MUST offer **archive** instead and list the referencing routines. A hard delete also deletes the exercise's attachment files, following the order in §3.4.
+- **Exercise.** Hard deletion is allowed only if no routine slot and no log entry references it. Otherwise the UI MUST offer **archive** instead and list the referencing routines. A hard delete also deletes the exercise's attachment files, following the order in §3.4. Sessions don't block deletion; their items keep the id and show a placeholder (§4.5).
 - **Tag.** Deleting a tag removes it from all exercises. If any routine filter references the tag, deletion MUST be blocked and the referencing routines listed.
 - **Attachment.** Removing an attachment from an exercise deletes its file, following the order in §3.4.
 
@@ -375,6 +378,11 @@ The player runs a session item by item. **Once a session has started, the only i
 ### 7.5 Persistence during a session
 The session record and its log entries are saved (`POST /api/data`, via `store()`) at the start of the session, when each item ends, and when the session is paused or stopped. This way a crash loses at most the progress on the current item.
 
+### 7.6 Items whose exercise was deleted
+An item whose exercise was hard-deleted after the session was created (§4.5) is played like any other item. It is not skipped like an unresolved item:
+- Its countdown runs for `plannedDurationSec`. It becomes `done` or `incomplete` as usual, and a log entry is written (§4.6).
+- The player shows the placeholder "This exercise has been deleted." in place of the exercise name, also under *Up next*. There are no focus-on bullets, tempo or PDFs to show.
+
 ---
 
 ## 8. Practice log and history
@@ -387,6 +395,7 @@ Log entries are written as described in §4.6 and §7.5.
 - **Per-exercise history:** dates, durations, BPM over time (a simple line chart drawn with SVG or canvas when BPM data exists), and notes.
 - **Time per skill tag** over a selectable period (week / month / custom). If an exercise has several skill tags, its time counts towards each of them.
 - **Neglected:** non-archived exercises sorted by days since last practised. Never-practised exercises come first.
+- **Deleted exercises:** log entries and session items whose exercise no longer exists are shown with the placeholder "This exercise has been deleted." Their time counts towards no skill tag.
 
 ### 8.3 Editing
 Log entries can be edited (note, BPM reached, duration) and deleted. This is where notes and BPM get added after a session.

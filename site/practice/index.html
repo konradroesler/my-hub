@@ -27,29 +27,145 @@
 			<a href="#tags">tags</a>
 		</nav>
 
-		<!-- one section per view; script.js shows the one named in the URL hash -->
-		<section class="card view" id="view-library" hidden>
-			<div class="group">exercises</div>
-			<p class="empty" id="libraryEmpty"></p>
+		<!-- one section per view; js/script.js shows the one the URL hash routes to -->
+
+		<!-- library: exercise list -->
+		<section class="view" id="view-library" hidden>
+			<div class="card">
+				<div class="group head">search</div>
+				<input type="search" id="libSearch" placeholder="name, description, focus…" aria-label="Search exercises">
+				<details class="tagfilter">
+					<summary>filter by tags <span id="libFilterCount"></span></summary>
+					<div class="tags" id="libFilterChips"></div>
+					<button type="button" class="chip" id="libFilterClear" hidden>clear filter</button>
+				</details>
+				<label class="check"><input type="checkbox" id="libArchived"> show archived</label>
+			</div>
+			<div class="card">
+				<div class="titlerow">
+					<div class="group">exercises <span class="count" id="libCount"></span></div>
+					<button class="pill lav" id="libNew">+ new exercise</button>
+				</div>
+				<div id="libList"></div>
+			</div>
 		</section>
 
-		<section class="card view" id="view-routines" hidden>
-			<div class="group">routines</div>
-			<p class="empty" id="routinesEmpty"></p>
+		<!-- exercise detail -->
+		<section class="view" id="view-exercise" hidden>
+			<div class="card" id="exDetail"></div>
+			<div class="card" id="exPdfs" hidden>
+				<div class="group">PDFs</div>
+				<div id="exPdfList"></div>
+			</div>
+			<div class="card" id="exHistory" hidden>
+				<div class="group">practice history</div>
+				<div id="exHistoryBody"></div>
+			</div>
 		</section>
 
-		<section class="card view" id="view-history" hidden>
-			<div class="group">history</div>
-			<p class="empty" id="historyEmpty"></p>
+		<section class="view" id="view-routines" hidden>
+			<div class="card">
+				<div class="group">routines</div>
+				<p class="empty" id="routinesEmpty"></p>
+			</div>
 		</section>
 
-		<section class="card view" id="view-tags" hidden>
-			<div class="group">tags</div>
-			<p class="empty" id="tagsEmpty"></p>
+		<section class="view" id="view-history" hidden>
+			<div class="card">
+				<div class="group">sessions</div>
+				<p class="empty" id="historyEmpty"></p>
+			</div>
+		</section>
+
+		<!-- tag management -->
+		<section class="view" id="view-tags" hidden>
+			<div class="card">
+				<div class="group head">new tag</div>
+				<form class="inline newtag" id="tagAdd">
+					<input type="text" id="tagName" placeholder="name" aria-label="New tag name">
+					<select id="tagKind" aria-label="New tag kind">
+						<option value="skill">skill</option>
+						<option value="meta">meta</option>
+					</select>
+					<button class="pill lav">add</button>
+				</form>
+				<p class="error" id="tagAddError" hidden></p>
+				<p class="hint">skill tags: what an exercise trains (tone, technique, ear…) · meta tags: anything else (difficulty, key, book…)</p>
+			</div>
+			<div class="card">
+				<div class="group">tags <span class="count" id="tagCount"></span></div>
+				<p class="error" id="tagError" hidden></p>
+				<div id="tagList"></div>
+				<p class="hint">click the dot to change a tag's colour</p>
+			</div>
 		</section>
 	</main>
 
-	<script type="module" src="script.js"></script>
+	<!-- exercise create / edit: modal over the current page (exercise-form.js) -->
+	<dialog class="modal" id="exDialog" aria-labelledby="fTitle">
+		<form class="card" id="exForm" novalidate>
+			<div class="group" id="fTitle">new exercise</div>
+			<div class="row">
+				<label for="fName">name</label>
+				<input type="text" id="fName" required>
+			</div>
+			<div class="row top">
+				<label for="fDesc">description</label>
+				<textarea id="fDesc" rows="4" placeholder="what to play and how"></textarea>
+			</div>
+			<div class="row top">
+				<span>focus on</span>
+				<div>
+					<div id="fFocus"></div>
+					<button type="button" class="chip" id="fFocusAdd">+ add point</button>
+				</div>
+			</div>
+			<div class="row top">
+				<span>tags</span>
+				<div>
+					<div class="tags" id="fTags"></div>
+					<div class="inline newtag">
+						<input type="text" id="fTagName" placeholder="new tag" aria-label="New tag name">
+						<select id="fTagKind" aria-label="New tag kind">
+							<option value="skill">skill</option>
+							<option value="meta">meta</option>
+						</select>
+						<button type="button" class="chip" id="fTagAdd">+ add tag</button>
+					</div>
+				</div>
+			</div>
+			<div class="row">
+				<span>duration</span>
+				<div class="inline">
+					<label class="inline"><input type="number" id="fMin" min="0" step="1"> min</label>
+					<label class="inline"><input type="number" id="fSec" min="0" max="59" step="1"> sec</label>
+				</div>
+			</div>
+			<div class="row top">
+				<span>tempo (bpm)</span>
+				<div class="inline">
+					<label class="inline">start <input type="number" id="fStart" min="1" step="1"></label>
+					<label class="inline">target <input type="number" id="fTarget" min="1" step="1"></label>
+					<label class="inline">current <input type="number" id="fCurrent" min="1" step="1"></label>
+				</div>
+			</div>
+			<div class="row top">
+				<span>PDFs</span>
+				<div>
+					<div id="fAtts"></div>
+					<label class="chip filebtn">+ add PDFs<input type="file" id="fFile" accept="application/pdf" multiple hidden></label>
+					<span class="hint" id="fUploading"></span>
+				</div>
+			</div>
+			<ul class="error" id="fErrors" hidden></ul>
+			<div class="controls">
+				<button type="button" class="pill" id="fCancel">cancel</button>
+				<button type="submit" class="pill lav" id="fSave">save</button>
+			</div>
+		</form>
+	</dialog>
+
+	<script type="module" src="js/script.js"></script>
 </body>
 
 </html>

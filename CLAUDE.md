@@ -37,7 +37,7 @@ async function save(data) {
 }
 ```
 
-`hubRequest(url, options)` wraps `fetch`. It throws if the hub can't be reached or answers with an error status; the error's `status` then holds the HTTP status (e.g. `404`). Prefer `store()` in `base.js`, which does load → change your key → save, queued, and shows "hub offline" on failure.
+`hubRequest(url, options)` wraps `fetch`. It throws if the hub can't be reached or answers with an error status; the error's `status` then holds the HTTP status (e.g. `404`). Prefer `store()` in `base.js`, which does load → change your key → save, queued, and shows "hub offline" on failure. Its save function returns a promise of `true` once written or `false` if not; await it when something must happen only after the data is saved.
 
 Keep this API stable; every applet depends on it.
 

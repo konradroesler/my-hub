@@ -12,6 +12,11 @@
   --sage-ink: #5e9a5a;
   --peach: #fbd9c4;
   --rose: #f6c9d6;
+  --rose-ink: #b04f74;
+  --sky: #c6ddf2;
+  --butter: #f5e6b3;
+  --chart-line: #7b68c4;
+  --backdrop: rgba(74, 68, 88, .35);
   --shadow: 0 10px 40px -18px rgba(90, 70, 140, .35);
 }
 :root[data-theme="dark"] {
@@ -27,6 +32,11 @@
   --sage-ink: #9dd09a;
   --peach: #6b4c3e;
   --rose: #6b4054;
+  --rose-ink: #f0a3bd;
+  --sky: #3b5570;
+  --butter: #675b38;
+  --chart-line: #9483dc;
+  --backdrop: rgba(10, 8, 14, .6);
   --shadow: 0 10px 40px -18px rgba(0, 0, 0, .6);
 }
 body { transition: background .25s, color .25s; }

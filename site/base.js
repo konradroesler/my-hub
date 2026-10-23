@@ -61,6 +61,7 @@ function hubOffline(off) {
 // Persisted applet data, kept under data[key] in the hub:
 //   const [S, save] = await store('key', {defaults});
 // Call save() after changing S; writes are queued so rapid saves never overlap.
+// `await save()` gives true once written, false if not (then "hub offline" is shown).
 async function store(key, defaults) {
 	const S = structuredClone(defaults);
 	let loaded = false;
@@ -80,25 +81,37 @@ async function store(key, defaults) {
 		loaded = true;
 	} catch {hubOffline(true);}
 
-	let dirty = false, busy = false;
+	// Each save() call returns a promise that resolves to true once S, including the changes made
+	// before that call, is written, or to false if the write failed. Callers may ignore it.
+	let dirty = false, busy = false, waiting = [];
 	async function flush() {
 		busy = true;
 		while (dirty) {
 			dirty = false;
+			const batch = waiting;
+			waiting = [];
 			try {
 				const data = await load();
 				data[key] = S;
 				await save(data);
 				hubOffline(false);
-			} catch {hubOffline(true); break;}
+				batch.forEach(done => done(true));
+			} catch {
+				hubOffline(true);
+				[...batch, ...waiting].forEach(done => done(false));
+				waiting = [];
+				break;
+			}
 		}
 		busy = false;
 	}
 	// Never write if the first load failed: S holds defaults, not the real data.
 	const persist = () => {
-		if (!loaded) return hubOffline(true);
+		if (!loaded) {hubOffline(true); return Promise.resolve(false);}
 		dirty = true;
+		const written = new Promise(done => waiting.push(done));
 		if (!busy) flush();
+		return written;
 	};
 	return [S, persist];
 }

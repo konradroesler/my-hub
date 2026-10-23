@@ -100,10 +100,20 @@ button.pill:active {
 	--tint: var(--rose);
 }
 
+.sky {
+	--tint: var(--sky);
+}
+
+.butter {
+	--tint: var(--butter);
+}
+
 button.pill.lav,
 button.pill.sage,
 button.pill.peach,
-button.pill.rose {
+button.pill.rose,
+button.pill.sky,
+button.pill.butter {
 	background: var(--tint);
 }
 

@@ -28,13 +28,11 @@ function checkName(name) {
 	if (!ATTACHMENT_NAME.test(name)) throw new Error(`invalid attachment name: ${name}`);
 }
 
-// Runs a hub request and keeps the "hub offline" notice in sync. Rethrows on failure.
+// Runs a hub request; on failure shows the "hub offline" notice and rethrows. Only a successful
+// persist() hides the notice again: a working attachment request doesn't mean unsaved data got saved.
 async function hub(request) {
-	try {
-		const result = await request();
-		hubOffline(false);
-		return result;
-	} catch (e) {hubOffline(true); throw e;}
+	try {return await request();}
+	catch (e) {hubOffline(true); throw e;}
 }
 
 /** Uploads a PDF as `name`, replacing any existing file. @param {string} name @param {File} file */
