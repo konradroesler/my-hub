@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, unquote
 
 HERE = Path(__file__).resolve().parent
-SITE = Path(os.environ.get("HUB_SITE", HERE.parent / "applets")).expanduser()
+SITE = Path(os.environ.get("HUB_SITE", HERE / "site")).expanduser()
 DATA = Path(os.environ.get("HUB_DATA", HERE / "data")).expanduser() / "data.json"
 DATA.parent.mkdir(parents=True, exist_ok=True)
 

@@ -1,15 +1,27 @@
 # my-hub
 
-Server and data store for a private personal website. The website itself lives in `~/repos/applets`; this repo only serves it and stores its data.
+Private personal website: a small Python server plus a static site of small personal tools and widgets ("applets").
+
+Never commit personal data, API keys or secrets.
 
 ## Layout
 
-- `server.py`: Python standard-library server, bound to `127.0.0.1:8000`. Serves `~/repos/applets` and handles `/api/data`.
+- `server.py`: Python standard-library server, bound to `127.0.0.1:8000`. Serves `site/` and handles `/api/data`.
 - `data/data.json`: all persistent data, a single JSON object. Git-ignored; never commit or push it.
+- `site/`: the website. Plain HTML, CSS and JavaScript only: no frameworks, no build step, no npm. No server, backend code or data files go in here.
+  - `theme.css`: all colors, for both light and dark theme.
+  - `base.css`, `base.js`: shared styles and helpers (including the theme toggle).
+  - `template.html`: starting point for a new applet; copy it to `<name>/index.html`.
+  - `<name>/`: one directory per applet, named after the applet.
 
-## Writing data
+## Running
 
-The frontend reads and writes `data.json` only through `/api/data`, using exactly these helpers:
+- Runs as a systemd user service: `systemctl --user restart my-hub` after changing `server.py`. Changes in `site/` need no restart.
+- Reached from other devices only via Tailscale (`tailscale serve`). Never bind to anything other than `127.0.0.1` and never use `tailscale funnel`.
+
+## Persistent data
+
+Applets read and write `data.json` only through `/api/data`, using exactly these two helpers:
 
 ```js
 async function load() {
@@ -25,9 +37,19 @@ async function save(data) {
 }
 ```
 
-`POST /api/data` replaces the whole file, so callers must `load()`, modify their own top-level key, then `save()` the full object. Keep this API stable; the applets repo depends on it.
+Keep this API stable; every applet depends on it.
 
-## Running
+Rules:
 
-- Runs as a systemd user service: `systemctl --user restart my-hub` after changing `server.py`.
-- Reached from other devices only via Tailscale (`tailscale serve`). Never bind to anything other than `127.0.0.1` and never use `tailscale funnel`.
+- `POST /api/data` replaces the whole file. Always `load()` first, change only your applet's part, then `save()` the full object. Never save a fresh object, or every other applet's data is wiped.
+- Each applet keeps its data under its own top-level key, e.g. `data.todos`, `data.habits`.
+- Don't use `localStorage`, IndexedDB or cookies for persistent data. They're fine only for throwaway UI state (an open tab, a collapsed panel, the chosen theme).
+- Handle a failed `fetch` gracefully (show a small "hub offline" message) instead of silently losing changes.
+
+## Applet design
+
+- Start from `template.html`, which links `theme.css`, `base.css` and `base.js`.
+- Colors: take all colors from the CSS custom properties in `theme.css`. Don't hardcode colors in an applet; if a color is missing, add it to `theme.css`.
+- Palette: soft pastel colors.
+- Light and dark theme are both required. `theme.css` defines every color for both; dark applies via `<html data-theme="dark">`, which `base.js` sets from `prefers-color-scheme` until the user toggles it. Check each new applet in both themes.
+- Layout: card-based and centered. Content sits in a single centered column with a max width; each tool or section is a card (padding, rounded corners, subtle shadow or border). It must also work at phone width without horizontal scrolling.
