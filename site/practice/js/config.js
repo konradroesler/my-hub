@@ -2,13 +2,9 @@
 
 // Top-level key of this app in the hub's data.json. No other key is ever read or written.
 export const STORE_KEY = 'practice';
-// 2: tags come from TAG_SCHEME instead of being stored (storage.js migrates version 1).
-export const SCHEMA_VERSION = 2;
-
-// Attachment file names: practice-<exercise-id>-<n>.pdf (SPEC §3.2). The server doesn't check
-// this, so every attachment call is validated against it first (SPEC §3.3).
-export const ATTACHMENT_NAME = /^practice-[0-9a-f-]{36}-[1-9][0-9]*\.pdf$/;
-export const PDF_TYPE = 'application/pdf';
+// 2: tags come from TAG_SCHEME instead of being stored; 3: an ABC snippet instead of PDF
+// attachments (storage.js migrates older versions).
+export const SCHEMA_VERSION = 3;
 
 // The tagging scheme (SPEC §11): fixed dimensions and their values, in display order. Tags can't be
 // created or edited in the app. A tag's id is "<dimension>:<value as a slug>" (e.g. "skill:time-rhythm")

@@ -5,7 +5,7 @@
 // (SPEC §7.4). A session opened that way, or left by navigating away, is paused until resumed.
 import {doc, persist, now} from './storage.js';
 import {DELETED_EXERCISE, CHECKPOINT_SEC} from './config.js';
-import {showPdfs} from './pdfs.js';
+import {showSnippet} from './snippet.js';
 import {exerciseById, routineById, sessionById, activeSession, playable, itemName, endItem, stopSession} from './session.js';
 import {showSession} from './history.js';
 import {esc, fmtDuration} from './util.js';
@@ -18,7 +18,7 @@ import {esc, fmtDuration} from './util.js';
 // savedAt when the session was last saved.
 /** @type {{session: Session, item: SessionItem, elapsedMs: number, since: number | null, itemStartedAt: number, savedAt: number} | null} */
 let P = null;
-let timer = 0, wakeLock = null, dropPdfs = null;
+let timer = 0, wakeLock = null;
 // Id of the session to run right away when the player opens it, instead of opening it paused.
 let autoplay = null;
 
@@ -48,7 +48,7 @@ export function renderPlayer(id) {
 	const session = sessionById(id);
 	const run = autoplay === id;
 	autoplay = null;
-	$('plPdfs').hidden = true;
+	$('plSnippet').hidden = true;
 	if (!session) {
 		$('plMain').innerHTML = '<p class="empty">session not found · <a href="#routines">back to routines</a></p>';
 		return;
@@ -80,8 +80,6 @@ function teardown() {
 	clearInterval(timer);
 	wakeLock?.release().catch(() => { });
 	wakeLock = null;
-	dropPdfs?.();
-	dropPdfs = null;
 	document.body.classList.remove('playing');
 	P = null;
 }
@@ -214,11 +212,8 @@ function renderItem() {
 		${tempo ? `<div class="facts"><span><span class="group">bpm</span> ${tempo}</span></div>` : ''}
 		<p class="upnext"><span class="group">up next</span> ${next ? esc(itemName(next)) : '<span class="soft">nothing, this is the last one</span>'}</p>
 		<p class="keys"><kbd>space</kbd> pause / resume</p>`;
-	dropPdfs?.();
-	dropPdfs = null;
-	const pdfs = ex?.attachments ?? [];
-	$('plPdfs').hidden = !pdfs.length;
-	if (pdfs.length) dropPdfs = showPdfs($('plPdfList'), pdfs);
+	$('plSnippet').hidden = !ex?.snippet;
+	if (ex?.snippet) showSnippet($('plSnippetBody'), ex.snippet);
 	updateClock();
 }
 
@@ -253,7 +248,7 @@ function renderSummary(s) {
 	const items = playable(s);
 	const total = items.reduce((sum, i) => sum + i.actualDurationSec, 0);
 	const done = items.filter(i => i.status === 'done').length;
-	$('plPdfs').hidden = true;
+	$('plSnippet').hidden = true;
 	$('plMain').classList.remove('paused');
 	$('plMain').innerHTML = `
 		<h2>${s.status === 'completed' ? 'session complete' : s.status === 'stopped' ? 'session stopped' : 'session not started'}</h2>

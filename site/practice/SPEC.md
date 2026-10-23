@@ -13,10 +13,11 @@ The app has a single user, and there are no accounts.
 
 ## 1. Tech stack
 
-- **Frontend:** vanilla HTML, CSS and JavaScript. There is **no build step**: no bundler, no transpiler, no framework, no npm dependencies in the browser code. Use native ES modules (`<script type="module">`).
+- **Frontend:** vanilla HTML, CSS and JavaScript. There is **no build step**: no bundler, no transpiler, no framework, no npm dependencies in the browser code. Use native ES modules (`<script type="module">`). The one third-party library is abcjs (below).
 - **Types:** document data shapes with JSDoc `@typedef` comments, not TypeScript files.
-- **Server:** a small local HTTP server. It serves the static frontend and exposes a minimal storage API (§3.3). It runs on `localhost` only.
-- **Browser features** that may be relied on: `crypto.randomUUID()` (available because `localhost` is a secure context), `fetch`, `FormData`/`File`, the Screen Wake Lock API (optional; degrade gracefully), and the browser's built-in PDF viewer.
+- **Sheet music:** [abcjs](https://abcjs.net) (MIT) draws snippets (§4.3) as SVG. It is vendored as a single file, `vendor/abcjs-basic-min.js`, next to its license, and loaded with a classic `<script>` tag, which defines `window.ABCJS`. It is never loaded from a CDN, so the app works without internet access. To update it, replace that file with the same file from a newer release.
+- **Server:** a small local HTTP server. It serves the static frontend and exposes a minimal storage API (§3.2). It runs on `localhost` only.
+- **Browser features** that may be relied on: `crypto.randomUUID()` (available because `localhost` is a secure context), `fetch`, `File` (for the import, §12), and the Screen Wake Lock API (optional; degrade gracefully).
 
 ---
 
@@ -31,7 +32,7 @@ The app has a single user, and there are no accounts.
 | **Template** | Informal name for a routine whose slots are all filters. It is not a separate type. |
 | **Session** | A concrete, resolved list of exercises that is actually practised. It is generated from a routine, or built ad hoc. |
 | **Log entry** | A record of one exercise actually practised, with the time spent and optional notes. |
-| **Attachment** | A PDF file belonging to one exercise. |
+| **Snippet** | A short piece of music belonging to one exercise, written in ABC notation and shown as sheet music. |
 
 ---
 
@@ -44,24 +45,13 @@ Storage is provided by the hub's existing server (`server.py`, Python standard l
 ```
 data/
 ├── data.json                       # shared by all hub applets
-└── attachments/                    # shared by all hub applets
-    ├── practice-3f2a…-1.pdf
-    ├── practice-3f2a…-2.pdf
-    └── practice-9bc0…-1.pdf
+└── attachments/                    # shared by all hub applets; not used by this app
 ```
 
-- **`data.json`** is one JSON object shared by every applet in the hub. Each applet owns one top-level key. This app's whole document (§4.1) lives under **`data.practice`**. The app MUST NOT read or write any other key.
-- **`attachments/`** sits next to `data.json` and is also shared by all applets. The server creates it at startup.
+- **`data.json`** is one JSON object shared by every applet in the hub. Each applet owns one top-level key. This app's whole document (§4.1) lives under **`data.practice`**. The app MUST NOT read or write any other key. Everything the app stores, snippets included, is in this document.
+- **`attachments/`** holds files of other applets. This app stores no files. (Versions 1 and 2 kept PDF attachments there as `practice-<exercise-id>-<n>.pdf`; such files are left in place and nothing refers to them any more, §4.1.)
 
-### 3.2 Attachment file naming
-
-- The file name is `practice-<exercise-id>-<n>.pdf`. The `practice-` prefix is required because the folder is shared with other applets. `<exercise-id>` is the owning exercise's UUID, and `<n>` is a positive integer, ascending per exercise and starting at 1.
-- **Choosing `n`:** a new attachment gets `n = 1 + the highest n ever used for that exercise`. To make that possible, each exercise stores a counter, `nextAttachmentNumber` (§4.3). Numbers that were ever saved in `data.json` are never reused. If attachment 2 is removed, the next upload is still 3, not 2. This way a stale reference can never point at the wrong file.
-- **Cancelled edits:** the counter is saved only together with the exercise. If an edit is cancelled after uploading, those uploads are deleted (§3.4) and the counter stays as it was, so the next edit may use the same `n` again. This is allowed, because that `n` was never referenced in `data.json`.
-- Only PDF files are accepted (MIME type `application/pdf`, extension `.pdf`). The server accepts any file, so the **client** MUST enforce this before uploading.
-- Exercises store only the file name. They never store an absolute path or the file contents.
-
-### 3.3 Server storage API
+### 3.2 Server storage API
 
 The server is the only component that touches the disk. Browser code MUST NOT call `fetch` on these endpoints directly; it uses the shared helpers in `site/base.js` (loaded by every applet via `template.html`). A small `storage.js` module in the app MAY wrap these helpers (e.g. to read and write `data.practice`), but MUST NOT add other ways of storing data. `localStorage` is allowed only for throwaway UI state, not for app data.
 
@@ -69,12 +59,8 @@ The server is the only component that touches the disk. Browser code MUST NOT ca
 |---|---|---|
 | `GET /api/data` | — | Returns the whole shared `data.json`. If the file doesn't exist yet, returns `{}`. |
 | `POST /api/data` | JSON | Replaces the **whole** shared `data.json`. Must be valid JSON, otherwise `400`. The write is atomic (temporary file, then rename). |
-| `GET /api/attachments` | — | JSON array of all file names in `attachments/` (all applets), sorted. |
-| `GET /api/attachments/<file-name>` | — | Returns the file, with `Content-Type` guessed from the extension (`application/pdf` for `.pdf`). `404` if missing. |
-| `POST /api/attachments/<file-name>` | raw bytes | Saves the body as that file, replacing it if it exists. The write is atomic. |
-| `DELETE /api/attachments/<file-name>` | — | Deletes the file. **`404` if it doesn't exist.** |
 
-`<file-name>` is URL-encoded. The server rejects with `400` only names that are empty, start with `.`, or contain `/` or `\`. It does not check the `practice-…` pattern, the file type, or the size; there is no upload size limit.
+The hub also has `/api/attachments` endpoints and helpers for files (see the hub's `CLAUDE.md`). This app doesn't use them; they stay in the hub for other applets and later use.
 
 Client helpers (`base.js`):
 
@@ -85,30 +71,15 @@ const [S, persist] = await store('practice', defaults);
                                     // S = data.practice (or defaults); persist() does
                                     // load → set data.practice = S → save, queued;
                                     // await persist() → true once written, false if not
-
-await listAttachments();            // ["practice-3f2a…-1.pdf", ...]
-await loadAttachment(name);         // Blob
-await saveAttachment(name, file);   // file: Blob, File or string
-await deleteAttachment(name);       // throws on 404
 ```
 
-All helpers above except `store()` throw on any failure (network error or non-2xx status). For a non-2xx status, the error's `status` property holds the HTTP status, e.g. `404`.
+`load()` and `save()` throw on any failure (network error or non-2xx status). For a non-2xx status, the error's `status` property holds the HTTP status, e.g. `404`.
 
 Client rules:
 - **Never save a fresh object.** `POST /api/data` replaces the whole shared file, so always `load()` first, change only `data.practice`, then `save()` the full object. `store()` does this for you and is the preferred way.
 - **Empty document.** `data.practice` is missing on first run (and `GET /api/data` may return `{}`). The app MUST then start from the empty document of §4.1.
-- **File names:** before any attachment call, the client MUST validate names against `^practice-[0-9a-f-]{36}-[1-9][0-9]*\.pdf$`, since the server doesn't.
 - **Offline:** if a request fails, show the hub's "hub offline" notice (`hubOffline(true)` in `base.js`) instead of silently losing changes. `store()` does this automatically.
 - **Concurrency:** single user, last write wins. No locking beyond the server's atomic writes.
-
-### 3.4 Write ordering (consistency)
-
-Data and files are written separately, so the order matters. The rule is that `data.practice` must never reference a file that doesn't exist. Orphaned files with no reference are tolerated.
-
-- **Adding attachments:** upload the files first, then save `data.json`.
-- **Removing attachments** (including hard-deleting an exercise): save `data.json` first, then delete the files. A `404` from the delete (file already gone) MUST be treated as success.
-- **Cancelling** an edit form after uploading files: delete those just-uploaded files on a best-effort basis (ignore errors).
-- **Cleanup.** Orphaned files are never deleted automatically, because an edit form open in another tab may hold uploads that aren't saved yet. A manual action in the library lists the `practice-…` files that no exercise references (in `data.json` on the hub or in the open page), asks for confirmation, and deletes them.
 
 ---
 
@@ -120,7 +91,7 @@ The shapes below are written as JSDoc-style types in TypeScript notation for rea
 
 ```ts
 type DataDocument = {
-  schemaVersion: 2;
+  schemaVersion: 3;
   exercises: Exercise[];
   routines: Routine[];
   sessions: Session[];
@@ -128,9 +99,13 @@ type DataDocument = {
 };
 ```
 
-An empty document has `schemaVersion: 2` and empty arrays.
+An empty document has `schemaVersion: 3` and empty arrays.
+
+Older documents are migrated on load, one version after the other, and saved.
 
 **Version 1** also had `tags: Tag[]`, user-made tags with UUIDs. On load, a version 1 document is migrated and saved: each old tag id in exercises and routine filters is replaced by the id of the scheme tag (§11) with the same name, ignoring case, and dropped if there is none; `tags` is removed. A filter slot left without an `allOf`/`anyOf` tag can't be played until it is edited (§6.1).
+
+**Version 2** (and 1) gave each exercise PDF attachments (`attachments: {fileName, label}[]` and a counter `nextAttachmentNumber`) instead of a snippet. On load, both fields are removed and each exercise gets `snippet: ""`. The PDF files are not deleted and not converted; they stay in `attachments/` (§3.1).
 
 **Conventions:**
 - **IDs:** every entity has an `id`, which is a UUID v4 string from `crypto.randomUUID()`. IDs never change and are never reused. Tags are the exception (§4.2).
@@ -163,8 +138,7 @@ type Exercise = {
   description: string;            // free text: what to play and how
   focusOn: string[];              // short bullet points shown large during practice; ideally 1–5
   tagIds: string[];               // references Tag.id; any number per dimension; may be empty
-  attachments: Attachment[];      // 0..n, PDF only
-  nextAttachmentNumber: number;   // starts at 1; see §3.2
+  snippet: string;                // ABC notation; "" for none
   defaultDurationSec: number;     // > 0; used when a routine slot doesn't override it
   tempo: TempoInfo | null;        // null for exercises where BPM is not meaningful
   archived: boolean;              // archived exercises are hidden by default and never randomly selected
@@ -178,11 +152,12 @@ type TempoInfo = {
   currentBpm: number | null;      // edited manually in the exercise form
 };
 
-type Attachment = {
-  fileName: string;               // "practice-<exercise-id>-<n>.pdf"; unique, acts as the attachment's id
-  label: string;                  // e.g. "Written out"; defaults to the original upload's file name
-};
 ```
+
+**Snippet.** A short piece of music to play, e.g. a lick, a pattern or a few bars of a study, written in [ABC notation](https://abcnotation.com/wiki/abc:standard:v2.1) and stored as text in `data.json`. It may be a complete tune with header fields (`X:`, `T:`, `M:`, `L:`, `K:`) or just a line of notes. It is drawn as sheet music with abcjs (§1) wherever it is shown (§5.1, §7.1):
+- The music is drawn in the theme's text colour, in both light and dark theme, and scales down to the width of its card, so it never scrolls sideways.
+- Notes are not interactive: clicking them does nothing.
+- If abcjs isn't available or throws, the ABC text is shown instead, with the hint "couldn't draw this snippet".
 
 ### 4.4 Routine and Slot
 
@@ -277,9 +252,9 @@ A log entry MUST be written whenever an item ends with `actualDurationSec > 0`, 
 ## 5. Exercise library
 
 ### 5.1 Features
-- **List view.** Show name, tags (as chips coloured by dimension), default duration, and whether a PDF is attached. Archived exercises are hidden unless a toggle is on.
+- **List view.** Show name, tags (as chips coloured by dimension), default duration, and whether the exercise has a snippet. Archived exercises are hidden unless a toggle is on.
 - **Filter and search.** Free-text search over name, description, and focusOn. A tag filter uses the same `allOf/anyOf/noneOf` semantics as routine slots. Tags are added to the filter by searching (by value or dimension name), not picked from a list of all tags, so they don't clutter the page; the filter shows only the tags it uses. Routine filter slots (§6.1) use the same editor.
-- **Detail view.** Show all fields, the attached PDFs (embedded with the browser's PDF viewer, e.g. via `<iframe>` or `<embed>`), the tempo info, and a per-exercise practice history (§8).
+- **Detail view.** Show all fields, the snippet drawn as sheet music (§4.3), the tempo info, and a per-exercise practice history (§8). Below the snippet, the detail view lists what abcjs couldn't read in it (abcjs's warnings, as plain text), so mistakes can be found and fixed in the form.
 - **Create and edit form.** Fields:
   - name (required)
   - description
@@ -287,9 +262,9 @@ A log entry MUST be written whenever an item ends with `actualDurationSec > 0`, 
   - tags (multi-select from the scheme, grouped by dimension; several per dimension)
   - default duration (required; input as minutes and seconds)
   - tempo (optional group of three BPM fields)
-  - PDF attachments (`<input type="file" accept="application/pdf" multiple>`; set a label for each; remove)
+  - snippet (a plain, monospaced `<textarea>` for ABC text). There is no preview and no interactive editor; the result is seen in the detail view after saving.
 
-  The form (create and edit) is a modal dialog over the current page, which is dimmed behind a translucent backdrop. Cancel, a click outside the dialog, or Escape closes it and discards unsaved changes; the backdrop makes leaving the form a deliberate action. A new exercise's `id` is generated when the form opens, so that uploaded files can be named before the first save. Persistence follows §3.4.
+  The form (create and edit) is a modal dialog over the current page, which is dimmed behind a translucent backdrop. Cancel, a click outside the dialog, or Escape closes it and discards unsaved changes; the backdrop makes leaving the form a deliberate action. Saving writes `data.json` once (§3.2).
 - **Practise this now.** Generates an ad-hoc session with just this exercise and starts the player with it. From then on it behaves like any other session: it is stored, can be resumed, and its log entry references it.
 - **Archive / unarchive.**
 
@@ -298,11 +273,10 @@ A log entry MUST be written whenever an item ends with `actualDurationSec > 0`, 
 - `defaultDurationSec` must be greater than 0.
 - BPM values must be positive integers or null.
 - `focusOn` entries are trimmed, and empty entries are dropped.
-- Only PDF files are accepted.
+- `snippet` is trimmed; empty means no snippet. It is not validated: abcjs draws what it can read, and the detail view shows its warnings (§5.1).
 
 ### 5.3 Deletion rules
-- **Exercise.** Hard deletion is allowed only if no routine slot and no log entry references it. Otherwise the UI MUST offer **archive** instead and list the referencing routines. A hard delete also deletes the exercise's attachment files, following the order in §3.4. Sessions don't block deletion; their items keep the id and show a placeholder (§4.5).
-- **Attachment.** Removing an attachment from an exercise deletes its file, following the order in §3.4.
+- **Exercise.** Hard deletion is allowed only if no routine slot and no log entry references it. Otherwise the UI MUST offer **archive** instead and list the referencing routines. Sessions don't block deletion; their items keep the id and show a placeholder (§4.5).
 
 ### 5.4 Tags
 There is no tag management screen: the tags are fixed by the tagging scheme (§11).
@@ -358,7 +332,7 @@ The player runs a session item by item. **Once a session has started, the only i
 - **Countdown** for the current item, large and readable from a distance.
 - **Focus-on bullets**, shown prominently. This is the main content of the screen.
 - **Tempo:** the target and current BPM, if present.
-- **PDF:** the exercise's PDF attachments, displayed embedded. Viewing or scrolling a PDF does not count as interacting with the session.
+- **Snippet:** the exercise's snippet drawn as sheet music (§4.3), in its own card below the player, if the exercise has one. abcjs warnings are not shown here.
 - **Up next:** the name of the following item.
 
 ### 7.2 Controls
@@ -380,7 +354,7 @@ The session record and its log entries are saved (`POST /api/data`, via `store()
 ### 7.6 Items whose exercise was deleted
 An item whose exercise was hard-deleted after the session was created (§4.5) is played like any other item. It is not skipped like an unresolved item:
 - Its countdown runs for `plannedDurationSec`. It becomes `done` or `incomplete` as usual, and a log entry is written (§4.6).
-- The player shows the placeholder "This exercise has been deleted." in place of the exercise name, also under *Up next*. There are no focus-on bullets, tempo or PDFs to show.
+- The player shows the placeholder "This exercise has been deleted." in place of the exercise name, also under *Up next*. There are no focus-on bullets, tempo or snippet to show.
 
 ---
 
@@ -403,9 +377,9 @@ Log entries can be edited (note, BPM reached, duration) and deleted. This is whe
 
 ## 9. Suggested implementation order
 
-1. The applet skeleton from `site/template.html`, an optional `storage.js` wrapper over the `base.js` helpers (§3.3), and the JSDoc data types. The server already exists.
-2. Tags and exercise CRUD: library list, detail view, form, PDF attachments.
-3. Routines with fixed slots only, plus the player (timer, pause/stop, transitions, focus and PDF display). At this point the app is usable.
+1. The applet skeleton from `site/template.html`, an optional `storage.js` wrapper over the `base.js` helpers (§3.2), and the JSDoc data types. The server already exists.
+2. Tags and exercise CRUD: library list, detail view, form, snippets.
+3. Routines with fixed slots only, plus the player (timer, pause/stop, transitions, focus and snippet display). At this point the app is usable.
 4. Practice log, with writes from the player and the history views.
 5. Filter slots, session generation, the review step (re-roll/swap), and ad-hoc sessions (§6.3).
 
@@ -414,12 +388,13 @@ Log entries can be edited (note, BPM reached, duration) and deleted. This is whe
 ## 10. Out of scope
 
 - User accounts, multi-user, sync
-- Attachment types other than PDF (no audio or images)
+- File attachments of any kind (PDF, audio, images); an exercise's only music is its snippet
+- Playing a snippet back as audio, and a preview or interactive editor for snippets
 - Recording audio
 - Metronome, tuner, drone, or any other audio tools
 - Repetitions within an item (e.g. "3 × 2 min")
 - Export formats, and import formats other than the native `data.json` and the exercise import of §12
-- Importing PDF attachments, sessions, routines or log entries
+- Importing sessions, routines or log entries
 - Settings UI (defaults are constants in a config module)
 
 ---
@@ -458,7 +433,8 @@ Exercises can be imported in bulk from a JSON file. The import checks every exer
       "focusOn": ["relaxed embouchure", "steady air"],
       "tags": ["tone", "long tones", "beginner", "flute"],
       "duration": "5:00",
-      "tempo": {"start": 60, "target": 80}
+      "tempo": {"start": 60, "target": 80},
+      "snippet": "X:1\nL:1/1\nK:C\nC | G | c |]"
     }
   ]
 }
@@ -472,10 +448,11 @@ Exercises can be imported in bulk from a JSON file. The import checks every exer
 | `tags` | no | Array of strings, each a tag of the scheme (§11): its value (`"flute"`), its id (`"instrument:flute"`) or `"<dimension>: <value>"` (`"instrument: flute"`), ignoring case. |
 | `duration` | no | `"m:ss"`, `"h:mm:ss"` or a number of seconds; must be longer than 0. Without it, the default duration of new exercises is used. |
 | `tempo` | no | Object with any of `start`, `target`, `current`: positive whole BPM numbers. |
+| `snippet` | no | String in ABC notation (§4.3), with lines separated by `\n`; trimmed. |
 
 - `format` and `version` are optional; if present they must be `"practice-exercises"` and `1`.
 - The top level may also be just the array of exercises.
-- Everything else is generated as for a new exercise: `id`, timestamps, no attachments, `nextAttachmentNumber: 1`, not archived. Ids or other fields in the file are ignored.
+- Everything else is generated as for a new exercise: `id`, timestamps, not archived. Ids or other fields in the file are ignored.
 
 ### 12.2 Reading the file
 - The only input is a `.json` file chosen in the import dialog; choosing another file replaces it.
@@ -484,11 +461,10 @@ Exercises can be imported in bulk from a JSON file. The import checks every exer
 ### 12.3 Validation and preview
 Each exercise is checked by the rules of §5.2 and gets one of three outcomes, shown in the preview:
 - **Error, not imported:** no name, a `duration` that isn't valid or not longer than 0, or an entry that isn't an object.
-- **Imported with warnings:** an unknown tag (left out), an invalid tempo value (left out), a missing duration (default used), or an unknown field (ignored, so a misnamed field like `focus` is noticed).
+- **Imported with warnings:** an unknown tag (left out), an invalid tempo value (left out), a snippet that isn't a string (left out), a missing duration (default used), or an unknown field (ignored, so a misnamed field like `focus` is noticed).
 - **Duplicate:** an exercise with the same name (ignoring case) already exists, or comes earlier in the same file. Duplicates are not imported unless the user opts in.
 
 The preview lists every exercise with its name, tags, duration and outcome, and a summary of how many will be imported. Nothing is saved until the user confirms.
 
 ### 12.4 Saving
-- The imported exercises are added to `data.practice.exercises` with a single save (`store()`, §3.3). Existing exercises are never changed.
-- PDFs are attached afterwards in the exercise form.
+- The imported exercises are added to `data.practice.exercises` with a single save (`store()`, §3.2). Existing exercises are never changed.

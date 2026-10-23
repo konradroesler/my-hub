@@ -7,12 +7,12 @@ Status of the work on [SPEC.md](SPEC.md), which is the source of truth. Update t
 | Step | Scope | Status |
 |---|---|---|
 | 1 | Skeleton, `storage.js`, JSDoc types | **done** |
-| 2 | Tags and exercise CRUD: library list, detail view, form, PDF attachments | **done** ("Practise this now" was added in step 3) |
+| 2 | Tags and exercise CRUD: library list, detail view, form, PDF attachments | **done** ("Practise this now" was added in step 3; PDFs later replaced by snippets) |
 | 3 | Routines with fixed slots only, plus the player | **done** |
 | 4 | Practice log, writes from the player, history views | **done** (the player's log writes were done in step 3) |
 | 5 | Filter slots, session generation, review step (re-roll/swap), ad-hoc sessions (§6.3) | **done** |
 
-All steps of SPEC §9 are implemented. Afterwards, the tagging scheme of SPEC §11 replaced the user-made tags, and the exercise import of SPEC §12 was added (see below). There are no open questions.
+All steps of SPEC §9 are implemented. Afterwards, the tagging scheme of SPEC §11 replaced the user-made tags, the exercise import of SPEC §12 was added, and an ABC snippet replaced the PDF attachments (see below). There are no open questions.
 
 ### Done after step 5: the fixed tagging scheme (SPEC §11)
 
@@ -44,7 +44,7 @@ All steps of SPEC §9 are implemented. Afterwards, the tagging scheme of SPEC §
 - Session generation (SPEC §6.2): fixed slots first, then filter slots in routine order, picked uniformly at random from unused candidates, else from all candidates except the neighbouring items, else unresolved.
 - Review (SPEC §6.2): re-roll filter-derived items (disabled when there's no other choice), swap any item (also an unresolved one) for any exercise, edit planned durations, remove items, "generate again". Unresolved items are flagged and skipped.
 - Ad-hoc sessions (SPEC §6.3): "build a session" on the routine list opens the builder: add, reorder, swap, durations, remove, "save as routine" (fixed slots), start.
-- Unused PDFs (SPEC §3.4, the last open question, decided by the user): "delete unused PDFs…" under the library list.
+- Unused PDFs (SPEC §3.4, the last open question, decided by the user): "delete unused PDFs…" under the library list (removed later, together with the PDFs).
 - Tested against a throwaway server: the editor (invalid filter, labels, identical-filter warning, fix, edit), 700 generated sessions (no exercise twice in a row; filter slots prefer unused candidates), re-roll never repeating the current choice and keeping an edited duration, swap with search, an unresolved slot whose only candidate is its neighbour (flagged, then swapped), the ad-hoc builder (kept across navigation, saved as a routine with the edited duration as override, started with its name), starting a routine while a session is in progress, the cleanup (deletes only unreferenced `practice-…` files, not other applets' files or used PDFs), the tag deletion block for filters; light and dark theme; 375px width without horizontal scroll.
 
 ### Done after step 5: exercise import (SPEC §12)
@@ -52,6 +52,15 @@ All steps of SPEC §9 are implemented. Afterwards, the tagging scheme of SPEC §
 - "import" next to "+ new exercise" opens a dialog to choose a `.json` file (the only input; no pasting). A preview lists every exercise as new, name exists (skipped unless opted in), or error, with its warnings; "import n exercises" adds them with one save. SPEC §10 was changed so this is in scope.
 - The backdrop and navigation handling of the three modal dialogs is now shared in `modal.js`.
 - Tested against a throwaway server: invalid JSON, wrong format and version, a file with every kind of error and warning, duplicates in the library and in the file, the opt-in for duplicates, the saved exercises' fields, a plain array as top level, choosing another file, cancel saving nothing, the other dialogs still closing on backdrop and navigation; light and dark theme; 375px width without horizontal scroll.
+
+### Done after the import: snippets instead of PDFs (SPEC §4.3)
+
+- Each exercise has one `snippet`: ABC notation stored as text in `data.json`, drawn as sheet music with abcjs in the exercise detail (with abcjs's warnings below it) and in the player (a card below the player). The form has a plain monospaced textarea for it; no preview.
+- The PDF attachments are gone from the app: upload, viewer, the "delete unused PDFs…" cleanup and the attachment helpers in `storage.js`. The hub's `/api/attachments` and its `base.js` helpers are kept for later use.
+- `schemaVersion: 3`. `storage.js` migrates step by step: 1 → 2 (tags), then 2 → 3 (drops `attachments` and `nextAttachmentNumber`, adds `snippet: ""`). Old PDF files are left in `data/attachments/`; the user's real data had none.
+- The import (SPEC §12) accepts an optional `snippet` string; the library list shows ♪ for exercises with a snippet.
+- abcjs 6.7.1 is vendored as `vendor/abcjs-basic-min.js` with its licenses, loaded by a deferred classic `<script>` in `index.html` (`window.ABCJS`). It draws in `currentColor`, so `.abc { color: var(--ink) }` makes the notes follow the theme without re-rendering. Options: `responsive: 'resize'` (scales to the card width) and `selectTypes: false` (notes aren't clickable).
+- Tested against a throwaway server with a version 2 document (one exercise with a PDF attachment, `data.other` set): migrated and saved, `data.other` kept. Also the form (save, trimmed), the detail with valid and broken ABC (warnings listed), the fallback with `window.ABCJS` removed, the player and its summary, the import (snippet, and a non-string snippet as a warning), hard delete; light and dark theme (toggled live); 375px width without horizontal scroll, including the open form.
 
 ## Files
 
@@ -61,6 +70,7 @@ practice/
 ├── style.css        app styles
 ├── SPEC.md          the specification
 ├── PROGRESS.md      this file
+├── vendor/          abcjs (abcjs-basic-min.js) and its licenses; third-party, don't edit
 └── js/              all JavaScript modules; js/script.js is the entry point
 ```
 
@@ -68,25 +78,25 @@ All modules are native ES modules in `js/`. They import each other with `./name.
 
 - `index.html`: page shell. Tab nav, the "session in progress" banner (`#sessionBanner`), then one `<section class="view" id="view-<name>">` per view: `library`, `exercise` (detail), `routines`, `routine` (editor), `review` (session review and ad-hoc builder), `play` (player and summary), `history`. The three modal dialogs sit outside `<main>`: the exercise form `<dialog id="exDialog">`, the log entry editor `<dialog id="logDialog">` and the import `<dialog id="importDialog">`.
 - Each view's cards are labelled with what they contain:
-  - library: a "search" card (search, tags: the filter editor, archived toggle), then an "exercises <count>" card with the list and the "import" and "+ new exercise" buttons, then the "delete unused PDFs…" button
+  - library: a "search" card (search, tags: the filter editor, archived toggle), then an "exercises <count>" card with the list and the "import" and "+ new exercise" buttons
+  - exercise: the detail card, then "snippet" (if the exercise has one), then "practice history"
+  - play: the player card, then "snippet" (if the current exercise has one)
   - routines: a "routines <count>" card with the list and the "build a session" and "+ new routine" buttons
   - routine: a card with name, description and actions, then an "exercises <count>" card with the slots, the total, "add an exercise" and "add a tag filter slot"
   - history: "sessions <count>", then "time per skill" (with the period switch), then "neglected"
-- `js/script.js`: router. The URL hash picks the route: `#library`, `#exercise/<id>`, `#routines`, `#routine/<id>`, `#review/<routine-id>`, `#adhoc`, `#play/<session-id>`, `#history`. Each route names a view, the tab to highlight and a render function. A render function may return a `leave()` handler, which runs before the next route renders (used to revoke PDF object URLs and to pause the player). After each render the banner is updated. Views with an id in the route scroll to the top on every render. To add a view, add a section and a `ROUTES` entry. To re-render the current view in place, dispatch a `hashchange` event.
-- `js/config.js`: constants. `STORE_KEY`, `SCHEMA_VERSION` (2), `ATTACHMENT_NAME`, `PDF_TYPE`; `TAG_SCHEME` (the tagging scheme: dimensions with id, name, chip tint and values; add values, don't rename them, since ids are derived from them); `DEFAULT_DURATION_SEC` (5 min, prefilled in the new-exercise form); `DELETED_EXERCISE` (placeholder text); `CHECKPOINT_SEC` (15 s, how often a running session is saved).
+- `js/script.js`: router. The URL hash picks the route: `#library`, `#exercise/<id>`, `#routines`, `#routine/<id>`, `#review/<routine-id>`, `#adhoc`, `#play/<session-id>`, `#history`. Each route names a view, the tab to highlight and a render function. A render function may return a `leave()` handler, which runs before the next route renders (used to pause the player). After each render the banner is updated. Views with an id in the route scroll to the top on every render. To add a view, add a section and a `ROUTES` entry. To re-render the current view in place, dispatch a `hashchange` event.
+- `js/config.js`: constants. `STORE_KEY`, `SCHEMA_VERSION` (3); `TAG_SCHEME` (the tagging scheme: dimensions with id, name, chip tint and values; add values, don't rename them, since ids are derived from them); `DEFAULT_DURATION_SEC` (5 min, prefilled in the new-exercise form); `DELETED_EXERCISE` (placeholder text); `CHECKPOINT_SEC` (15 s, how often a running session is saved).
 - `js/types.js`: JSDoc typedefs for SPEC §4. Import with `/** @typedef {import('./types.js').Exercise} Exercise */`.
 - `js/storage.js`: the only persistence layer (top-level `await`).
   - `doc` and `persist()`. `await persist()` resolves to `true` once written and `false` if not.
   - `newId()`, `now(ms?)` (ISO timestamp of now, or of a `Date.now()` value), `emptyDocument()`.
-  - `attachmentName()`, `isPdf()`, `uploadPdf()`, `pdfUrl()` (object URL), `deletePdf()` (a 404 counts as success).
-  - `unusedPdfs()`: `practice-…` files that no exercise refers to, neither in `data.json` as it is now on the hub nor in `doc`.
-  - Failed attachment calls show "hub offline". Only a successful `persist()` hides the notice again.
+  - `migrate()` on load: version 1 → 2 → 3, then saves.
 - `js/util.js`: `esc`, `fmtDuration` (330 → "5:30", 3930 → "1:05:30"), `parseDuration` ("5:30" → 330, "5" → 300, "1:05:30" → 3930, "" → null, else NaN), `fmtDate`, `fmtDateTime`, `fmtDayTime` ("Fri 14:57"), `startOfDay`, `daysBetween` (calendar days, local time), `byName`, `plural`, `list`.
 - `js/tags.js`: the tags of `TAG_SCHEME`: `TAGS` (all, in scheme order), `DIMENSIONS`, `tagById` (undefined for ids not in the scheme), `dimensionOf`, `tagClass` (the dimension's tint), `sortTags(ids)`, `tagChips(ids)`, `searchTags(query)` (every word in the value or dimension name), `findTag(text)` (a value, an id or "dimension: value", ignoring case; used by the import).
 - `js/filter.js`: TagFilter logic. `matchesFilter` (allOf/anyOf/noneOf), `emptyFilter`, `isEmptyFilter`, `isValidSlotFilter` (a routine slot's filter needs at least one allOf/anyOf tag; the library filter has no such rule), read-only chips of a filter's tags (`filterSummary`, e.g. "+tone −advanced"), and the filter editor: `filterEditor(f)` renders it, `bindFilterEditor(root, getFilter, onChange)` wires it once with delegated events (suggestions update while typing without re-rendering; after a change `onChange` re-renders and the search box gets the focus back). Used by the library filter and by routine filter slots.
-- `js/library.js`: list view `renderLibrary()` = `renderFilter()` + `renderList()` (the text search and the archived toggle re-render only the list). Free-text search (`matchesSearch`: every word must appear in the name, description or a focus point; also used by the routine editor), the tag filter, a show-archived toggle; rows show tags, duration and a PDF count. Filter state is in memory only.
-- `js/exercise.js`: detail view `renderExercise(id)`. It shows description, then focus points, then duration and tempo, the embedded PDFs, and the history. Also "practise this now", archive/unarchive and the deletion rules (SPEC §5.3).
-- `js/pdfs.js`: `showPdfs(el, attachments)` fills `el` with embedded PDF viewers and returns a function that revokes their object URLs. Used by the exercise detail and the player.
+- `js/library.js`: list view `renderLibrary()` = `renderFilter()` + `renderList()` (the text search and the archived toggle re-render only the list). Free-text search (`matchesSearch`: every word must appear in the name, description or a focus point; also used by the routine editor), the tag filter, a show-archived toggle; rows show tags, duration and ♪ if there is a snippet. Filter state is in memory only.
+- `js/exercise.js`: detail view `renderExercise(id)`. It shows description, then focus points, then duration and tempo; below that the snippet card and the history. Also "practise this now", archive/unarchive and the deletion rules (SPEC §5.3).
+- `js/snippet.js`: `showSnippet(el, abc, {warnings?})` draws a snippet into `el` with `ABCJS.renderAbc`; with `warnings` (the exercise detail) it lists abcjs's warnings as plain text. If abcjs is missing or throws, it shows the ABC text. Used by the exercise detail and the player.
 - `js/session.js`: the session model, no UI.
   - Lookups `exerciseById`, `routineById`, `sessionById`, and `activeSession()` (the one `in_progress` session, if any).
   - Slots: `slotExercise(slot)` (a fixed slot's exercise if playable: exists and not archived), `candidates(filter)` (non-archived matches), `slotProblem(slot)` (why it can't be played, e.g. "archived", "no matching exercises"), `identicalFilters(routine, slot)`, `slotEstimate(slot)` (`{sec, approx}`; a filter slot without override uses its candidates' mean default), `routineDuration(routine)` (playable slots only) and `fmtEstimate` ("≈25:55").
@@ -107,7 +117,7 @@ All modules are native ES modules in `js/`. They import each other with `./name.
 - `js/import.js`: the exercise import (SPEC §12), `openImport(done)`. `readImport` (the whole file, `JSON.parse`) and `checkExercise` (one exercise: errors skip it, warnings don't) build the entries the preview shows; the submit adds the importable ones with one `persist()`.
 - `js/exercise-form.js`: the create/edit form `openForm(id | null)`, a modal `<dialog>` over the current view.
   - It closes on cancel, a click on the backdrop (only when the press also started on the backdrop, so a text selection dragged out of the card doesn't close it), Escape, or navigation (back button). All of these discard unsaved changes.
-  - Every way of closing runs `cleanup()` through the dialog's `close` event.
+  - Every way of closing clears the form state `F` through the dialog's `close` event.
   - After a save it shows the exercise: it navigates to a new exercise, or re-renders the detail when an existing one was edited.
 - `js/exercise-history.js`: per-exercise history (SPEC §8.2): a summary, a BPM-over-time SVG line chart with a hover crosshair and tooltip (`mountHistory()` draws it at the container width and redraws on resize), and the entry list. Each entry has an edit button (`[data-entry]`); `exercise.js` opens the editor and then re-renders only the history card.
 - `js/log-entry.js`: the log entry editor `openEntry(entry, onChange)`, a modal dialog like the exercise form (cancel, backdrop, Escape and navigation close it without saving). Saves or deletes the entry, persists, then calls `onChange` so the caller re-renders its part.
@@ -118,13 +128,6 @@ All modules are native ES modules in `js/`. They import each other with `./name.
 - `style.css`: all app styles. Colors come only from `../theme.css`.
 
 The applet is listed in the hub launcher (`../index.html`, tint `rose`).
-
-### How the form handles PDFs (SPEC §3.2, §3.4)
-
-- A new exercise gets its id when the form opens. PDFs upload as soon as they're picked, named with `nextAttachmentNumber++` on the draft.
-- Removing a PDF in the form only marks it. Its file is deleted after `await persist()` returns `true`, when the form is saved.
-- Closing the form without saving, or closing the page, deletes the PDFs uploaded during this edit (best effort). The counter isn't saved then, so the next edit may use the same `n` again, which SPEC §3.2 allows. An upload that finishes after the form was closed deletes its own file.
-- A hard delete of an exercise saves first, then deletes its files.
 
 ## Changes outside `practice/`
 
@@ -137,12 +140,11 @@ The applet is listed in the hub launcher (`../index.html`, tint `rose`).
   - `--chart-line`: chart line, validated with the dataviz skill's palette checker in both themes
   - `--backdrop`: the translucent modal backdrop
 - `../base.css`: `.sky` and `.butter` tint classes.
-- `CLAUDE.md` and SPEC §3.3 were updated to match these changes.
+- `CLAUDE.md` and SPEC §3.3 (now §3.2) were updated to match these changes.
 
 ## Decisions (not fixed by SPEC; revisit if wanted)
 
 - Seconds above 59 are accepted in the duration input (0 min 90 s = 1:30). Only the total matters.
-- An attachment label cleared to empty falls back to the file name.
 - The edit form uses the same modal as the create form. Reloading or closing the page with unsaved changes asks first (`beforeunload`).
 - An exercise deletion that is blocked while the exercise is already archived shows an inline message. An exercise deletion that is blocked otherwise asks, with `confirm()`, whether to archive instead.
 
@@ -178,7 +180,7 @@ Step 5:
 
 - **Uniform random pick** (decided by the user): the practice log isn't used for generation. SPEC §6.2 was changed accordingly ("The input is a Routine").
 - **The relaxed rule excludes both neighbours**, not only the item before (SPEC §6.2 changed). Otherwise a re-roll in the middle, or a filter slot followed by a fixed slot, could put the same exercise twice in a row, which the rule is clearly meant to prevent.
-- **Unused PDFs are deleted only by hand** (decided by the user, SPEC §3.4 changed): "delete unused PDFs…" in the library, with a confirmation that says to save or close any exercise form open in another tab first. Files of other applets are never touched.
+- ~~Unused PDFs are deleted only by hand~~: obsolete since snippets replaced the PDFs.
 - "Identical filters" means the same tags in each of allOf/anyOf/noneOf, in any order; labels don't matter. The candidate-count warning compares the candidates with the number of such slots in the routine.
 - Fix slot keeps the slot's id and duration override and drops its filter and label.
 - Filter slot labels are optional; without one the slot shows as "random exercise". In the review, a filter-derived item shows the exercise with the slot's label (or "from") and filter chips below it.
@@ -195,6 +197,14 @@ Tagging scheme:
 - Suggestions: at most 14 (a whole dimension fits), with "n more · keep typing" beyond that. A tag added by search starts as "must have"; clicking it switches + → ~ → − and back to +; × removes it. In a slot panel, the filter's tags come first and the optional label after them, since the tags are what the slot needs.
 - The old route `#tags` falls back to the library.
 
+Snippets:
+
+- **Snippets replace PDFs** (decided by the user): one ABC snippet per exercise, typed as text, no preview or interactive editor. The attachment API stays in the hub but this app no longer uses it.
+- **abcjs is vendored**, not loaded from a CDN, so the hub works without internet access and loads nothing from third parties. It's the basic build (rendering only, no audio).
+- **Warnings only in the detail view**: they help fix a snippet after saving; the player stays clean.
+- **The snippet is not searched** by the library's free-text search: ABC text would make matches confusing.
+- In the player, the snippet is in its own card below the player card, where the PDFs were, so the focus points stay the main content (SPEC §7.1).
+
 Exercise import:
 
 - **A file is the only input** (decided by the user): no text box to paste into, and the file must be plain valid JSON.
@@ -206,7 +216,7 @@ Exercise import:
 
 ## Open questions (flag to the user, don't invent)
 
-None. (The last one, cleaning up orphaned PDFs, was decided in step 5: a manual cleanup, see Decisions.)
+None.
 
 ## Testing without touching real data
 
@@ -221,6 +231,7 @@ HUB_SITE=$PWD/site HUB_DATA=$S/hubdata python3 -I $S/test-server.py
 Then open `http://127.0.0.1:8001/practice/`. Notes:
 
 - Seed data with `load()`/`save()` from the page console, then reload. Navigating to the same URL with a different hash does not reload, so `doc` stays stale.
-- Stub `window.confirm` to test the deletion dialogs. Create PDFs with `new File(['%PDF-1.4\n%%EOF'], 'x.pdf', {type: 'application/pdf'})` and set them on `#fFile` via `DataTransfer`.
+- Stub `window.confirm` to test the deletion dialogs. To test the import, create a `new File([json], 'x.json', {type: 'application/json'})` and set it on `#impFile` via `DataTransfer`.
+- To test the snippet fallback, set `window.ABCJS = undefined` and re-render.
 - Stub `window.fetch` to simulate failures.
 - Check every view in both themes and at phone width (375px), with no horizontal scroll, including the open form dialog.

@@ -7,13 +7,13 @@ import {closeOnBackdrop} from './modal.js';
 import {esc, fmtDuration, parseDuration, plural} from './util.js';
 
 const FORMAT = 'practice-exercises', VERSION = 1;
-const FIELDS = ['name', 'description', 'focusOn', 'tags', 'duration', 'tempo'];
+const FIELDS = ['name', 'description', 'focusOn', 'tags', 'duration', 'tempo', 'snippet'];
 const TEMPO_FIELDS = {start: 'startBpm', target: 'targetBpm', current: 'currentBpm'};
 
 /**
  * One exercise of the input: `exercise` holds the checked fields if it can be imported.
  * @typedef {{label: string, errors: string[], warnings: string[], duplicate?: boolean,
- *   exercise?: {name: string, description: string, focusOn: string[], tagIds: string[], defaultDurationSec: number, tempo: import('./types.js').TempoInfo | null}}} Entry
+ *   exercise?: {name: string, description: string, focusOn: string[], tagIds: string[], defaultDurationSec: number, tempo: import('./types.js').TempoInfo | null, snippet: string}}} Entry
  */
 
 // The checked input: an error for the whole input, or one entry per exercise; null while empty.
@@ -104,11 +104,15 @@ function checkExercise(raw, i) {
 		if (Object.values(tempo).every(v => v === null)) tempo = null;
 	} else if (raw.tempo != null) warnings.push("tempo isn't an object like {\"start\": 60}; left out");
 
+	let snippet = '';
+	if (typeof raw.snippet === 'string') snippet = raw.snippet.trim();
+	else if (raw.snippet != null) warnings.push("snippet isn't text; left out");
+
 	const extra = Object.keys(raw).filter(k => !FIELDS.includes(k));
 	if (extra.length) warnings.push(`unknown ${extra.length > 1 ? 'fields' : 'field'} ignored: ${extra.join(', ')}`);
 
 	if (errors.length) return {label, errors, warnings};
-	return {label, errors, warnings, exercise: {name, description, focusOn, tagIds, defaultDurationSec: sec, tempo}};
+	return {label, errors, warnings, exercise: {name, description, focusOn, tagIds, defaultDurationSec: sec, tempo, snippet}};
 }
 
 // Choosing another file replaces the previous one.
@@ -167,7 +171,7 @@ $('impForm').addEventListener('submit', e => {
 	const t = now();
 	for (const {exercise: x} of entries) {
 		doc.exercises.push({
-			id: newId(), name: x.name, description: x.description, focusOn: x.focusOn, tagIds: x.tagIds, attachments: [], nextAttachmentNumber: 1,
+			id: newId(), name: x.name, description: x.description, focusOn: x.focusOn, tagIds: x.tagIds, snippet: x.snippet,
 			defaultDurationSec: x.defaultDurationSec, tempo: x.tempo, archived: false, createdAt: t, updatedAt: t,
 		});
 	}

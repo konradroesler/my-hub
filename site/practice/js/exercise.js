@@ -1,16 +1,14 @@
 // Exercise detail view (SPEC §5.1), "practise this now", archive and deletion (SPEC §5.3).
-import {doc, persist, now, deletePdf} from './storage.js';
+import {doc, persist, now} from './storage.js';
 import {tagChips} from './tags.js';
 import {exerciseHistory, mountHistory} from './exercise-history.js';
 import {openForm} from './exercise-form.js';
-import {showPdfs} from './pdfs.js';
+import {showSnippet} from './snippet.js';
 import {exerciseById, adHocSession} from './session.js';
 import {startSession} from './player.js';
 import {openEntry} from './log-entry.js';
 import {esc, fmtDuration, fmtDate, plural, list} from './util.js';
 
-// Revokes the object URLs of the PDFs shown; runs when leaving the view.
-let dropPdfs = null;
 let current = null;
 
 /** Renders the detail of exercise `id`. Returns the view's leave() handler. */
@@ -20,7 +18,7 @@ export function renderExercise(id) {
 	current = ex;
 	if (!ex) {
 		$('exDetail').innerHTML = '<p class="empty">exercise not found · <a href="#library">back to the library</a></p>';
-		$('exPdfs').hidden = $('exHistory').hidden = true;
+		$('exSnippet').hidden = $('exHistory').hidden = true;
 		return leave;
 	}
 	const tempo = ex.tempo && [['start', ex.tempo.startBpm], ['target', ex.tempo.targetBpm], ['current', ex.tempo.currentBpm]]
@@ -47,8 +45,8 @@ export function renderExercise(id) {
 			<button class="pill rose" data-act="delete">delete</button>
 		</div>`;
 
-	$('exPdfs').hidden = !ex.attachments.length;
-	dropPdfs = showPdfs($('exPdfList'), ex.attachments);
+	$('exSnippet').hidden = !ex.snippet;
+	if (ex.snippet) showSnippet($('exSnippetBody'), ex.snippet, {warnings: true});
 	$('exHistory').hidden = false;
 	renderHistory(ex);
 	return leave;
@@ -66,8 +64,6 @@ $('exHistoryBody').addEventListener('click', e => {
 });
 
 function leave() {
-	dropPdfs?.();
-	dropPdfs = null;
 	current = null;
 }
 
@@ -89,8 +85,8 @@ function setArchived(ex, archived) {
 }
 
 // Hard delete only while no routine slot and no log entry refers to the exercise; otherwise
-// offer archiving and name the routines. Saves data.json first, then deletes the PDFs (SPEC §3.4).
-async function deleteExercise(ex) {
+// offer archiving and name the routines.
+function deleteExercise(ex) {
 	const routines = doc.routines.filter(r => r.slots.some(s => s.kind === 'fixed' && s.exerciseId === ex.id));
 	const logged = doc.log.filter(l => l.exerciseId === ex.id).length;
 	if (routines.length || logged) {
@@ -102,11 +98,10 @@ async function deleteExercise(ex) {
 		if (confirm(why + '\n\nArchive it instead?')) setArchived(ex, true);
 		return;
 	}
-	const files = ex.attachments.map(a => a.fileName);
-	if (!confirm(`Delete "${ex.name}" permanently?` + (files.length ? ` Its ${plural(files.length, 'PDF')} will be deleted too.` : ''))) return;
+	if (!confirm(`Delete "${ex.name}" permanently?`)) return;
 	doc.exercises.splice(doc.exercises.indexOf(ex), 1);
 	location.replace('#library');
-	if (await persist()) for (const name of files) deletePdf(name).catch(() => { });
+	persist();
 }
 
 function showError(message) {

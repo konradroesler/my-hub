@@ -1,10 +1,7 @@
-// Exercise create/edit form (SPEC §5.1, §5.2) with PDF attachments (SPEC §3.2, §3.4), shown as a
-// modal dialog over the current view. Cancel, a click on the backdrop, Escape and navigation
-// (back button) all close the dialog without saving.
-// PDFs are uploaded as soon as they're picked, so a new exercise gets its id when the form opens.
-// Save: data.json is written after the uploads, then removed PDFs are deleted. Closing the form
-// without saving deletes the PDFs uploaded during this edit (best effort).
-import {doc, persist, newId, now, attachmentName, isPdf, uploadPdf, deletePdf} from './storage.js';
+// Exercise create/edit form (SPEC §5.1, §5.2), shown as a modal dialog over the current view.
+// Cancel, a click on the backdrop, Escape and navigation (back button) all close the dialog
+// without saving. The snippet is typed as ABC text; there is no preview.
+import {doc, persist, newId, now} from './storage.js';
 import {DEFAULT_DURATION_SEC} from './config.js';
 import {TAGS, DIMENSIONS, tagClass, tagById} from './tags.js';
 import {closeOnBackdrop} from './modal.js';
@@ -12,8 +9,8 @@ import {esc} from './util.js';
 
 /** @typedef {import('./types.js').Exercise} Exercise */
 
-// The open form; a new object each time it opens, so late uploads can tell it was closed.
-/** @type {{isNew: boolean, draft: Exercise, uploaded: string[], removed: string[], uploading: number, dirty: boolean, saved: boolean, closed: boolean} | null} */
+// The open form.
+/** @type {{isNew: boolean, draft: Exercise, dirty: boolean} | null} */
 let F = null;
 const dialog = $('exDialog');
 
@@ -24,10 +21,10 @@ export function openForm(id) {
 	F = {
 		isNew: !ex,
 		draft: ex ? structuredClone(ex) : {
-			id: newId(), name: '', description: '', focusOn: [''], tagIds: [], attachments: [], nextAttachmentNumber: 1,
+			id: newId(), name: '', description: '', focusOn: [''], tagIds: [], snippet: '',
 			defaultDurationSec: DEFAULT_DURATION_SEC, tempo: null, archived: false, createdAt: '', updatedAt: '',
 		},
-		uploaded: [], removed: [], uploading: 0, dirty: false, saved: false, closed: false,
+		dirty: false,
 	};
 	const d = F.draft;
 	$('fTitle').textContent = F.isNew ? 'new exercise' : 'edit exercise';
@@ -38,25 +35,16 @@ export function openForm(id) {
 	$('fStart').value = d.tempo?.startBpm ?? '';
 	$('fTarget').value = d.tempo?.targetBpm ?? '';
 	$('fCurrent').value = d.tempo?.currentBpm ?? '';
+	$('fSnippet').value = d.snippet;
 	renderFocus();
 	renderTagPicker();
-	renderAtts();
 	showErrors([]);
 	dialog.showModal();
 	dialog.scrollTop = 0;
 	$('fName').focus();
 }
 
-// Runs once whenever the form closes, however that happened.
-function cleanup() {
-	const f = F;
-	if (!f) return;
-	f.closed = true;
-	F = null;
-	if (!f.saved) for (const name of f.uploaded) deletePdf(name).catch(() => { });
-}
-
-dialog.addEventListener('close', cleanup);
+dialog.addEventListener('close', () => F = null);
 closeOnBackdrop(dialog);
 
 function showErrors(errors) {
@@ -66,7 +54,6 @@ function showErrors(errors) {
 
 $('exForm').addEventListener('input', () => {if (F) F.dirty = true;});
 addEventListener('beforeunload', e => {if (F?.dirty) e.preventDefault();});
-addEventListener('pagehide', cleanup);
 
 // --- focus points -----------------------------------------------------------
 function renderFocus(focusIndex) {
@@ -124,73 +111,15 @@ $('fTags').addEventListener('click', e => {
 	renderTagPicker();
 });
 
-// --- attachments ------------------------------------------------------------
-function renderAtts() {
-	$('fAtts').innerHTML = F.draft.attachments.map(a => `
-		<div class="listrow" data-file="${a.fileName}">
-			<span aria-hidden="true">📄</span>
-			<input type="text" value="${esc(a.label)}" data-label aria-label="PDF label">
-			<button type="button" class="icon" data-remove-file title="Remove PDF" aria-label="Remove PDF">×</button>
-		</div>`).join('');
-	$('fUploading').textContent = F.uploading ? `uploading ${F.uploading}…` : '';
-	$('fSave').disabled = F.uploading > 0;
-}
-
-const attachmentOf = el => F.draft.attachments.find(a => a.fileName === el.closest('[data-file]').dataset.file);
-
-$('fAtts').addEventListener('input', e => {
-	if (e.target.matches('[data-label]')) attachmentOf(e.target).label = e.target.value;
-});
-// The file itself is deleted only after the next successful save (SPEC §3.4).
-$('fAtts').addEventListener('click', e => {
-	if (!e.target.closest('[data-remove-file]')) return;
-	const a = attachmentOf(e.target);
-	F.draft.attachments.splice(F.draft.attachments.indexOf(a), 1);
-	F.removed.push(a.fileName);
-	F.dirty = true;
-	renderAtts();
-});
-
-$('fFile').addEventListener('change', async () => {
-	const files = [...$('fFile').files];
-	$('fFile').value = '';
-	const f = F, errors = [];
-	const rejected = files.filter(file => !isPdf(file));
-	if (rejected.length) errors.push(`only PDF files can be attached: ${rejected.map(file => file.name).join(', ')}`);
-	const pdfs = files.filter(isPdf);
-	f.uploading += pdfs.length;
-	f.dirty = true;
-	showErrors(errors);
-	renderAtts();
-	for (const file of pdfs) {
-		if (f.closed) break;
-		// Numbers are never reused (SPEC §3.2); the counter is saved with the exercise.
-		const name = attachmentName(f.draft.id, f.draft.nextAttachmentNumber++);
-		try {
-			await uploadPdf(name, file);
-			if (f.closed) deletePdf(name).catch(() => { });  // form was left meanwhile
-			else {
-				f.uploaded.push(name);
-				f.draft.attachments.push({fileName: name, label: file.name});
-			}
-		} catch {errors.push(`couldn't upload ${file.name}`);}
-		f.uploading--;
-		if (!f.closed) {
-			showErrors(errors);
-			renderAtts();
-		}
-	}
-});
-
 // --- save / cancel ----------------------------------------------------------
 // Empty → null; anything else must be a whole number (checked by the caller).
 const numberOrNull = el => el.validity.badInput ? NaN : el.value.trim() === '' ? null : Number(el.value);
 const isWhole = v => Number.isInteger(v) && v >= 0;
 
-$('exForm').addEventListener('submit', async e => {
+$('exForm').addEventListener('submit', e => {
 	e.preventDefault();
 	const f = F;
-	if (!f || f.uploading) return;
+	if (!f) return;
 	const errors = [];
 
 	const name = $('fName').value.trim();
@@ -217,22 +146,21 @@ $('exForm').addEventListener('submit', async e => {
 		tagIds: d.tagIds.filter(tagById),  // drops ids that are no longer in the scheme
 		defaultDurationSec: min * 60 + sec,
 		tempo: Object.values(bpm).every(v => v === null) ? null : bpm,
+		snippet: $('fSnippet').value.trim(),
 		updatedAt: t,
 	});
-	for (const a of d.attachments) a.label = a.label.trim() || a.fileName;
 	const i = doc.exercises.findIndex(ex => ex.id === d.id);
 	if (i < 0) {
 		d.createdAt = t;
 		doc.exercises.push(d);
 	} else doc.exercises[i] = d;
 
-	f.saved = true;
 	dialog.close();
 	// show the saved exercise: navigate to it, or re-render it if it's already the current view
 	const target = '#exercise/' + d.id;
 	if (location.hash === target) dispatchEvent(new HashChangeEvent('hashchange'));
 	else location.hash = target;
-	if (await persist()) for (const name of f.removed) deletePdf(name).catch(() => { });
+	persist();
 });
 
 $('fCancel').addEventListener('click', () => dialog.close());

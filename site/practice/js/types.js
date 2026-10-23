@@ -7,7 +7,7 @@
 /**
  * Root of the app's data, stored as data.practice in the hub's data.json.
  * @typedef {object} DataDocument
- * @property {2} schemaVersion  1 had a `tags` array of user-made tags (migrated in storage.js)
+ * @property {3} schemaVersion  1 had a `tags` array of user-made tags, 1 and 2 had PDF attachments instead of a snippet (migrated in storage.js)
  * @property {Exercise[]} exercises
  * @property {Routine[]} routines
  * @property {Session[]} sessions
@@ -29,8 +29,7 @@
  * @property {string} description  free text: what to play and how
  * @property {string[]} focusOn  short bullet points shown large during practice; ideally 1–5
  * @property {string[]} tagIds  Tag ids, any number per dimension; may be empty
- * @property {Attachment[]} attachments  PDF only
- * @property {number} nextAttachmentNumber  starts at 1, never reused (SPEC §3.2)
+ * @property {string} snippet  a short piece of music in ABC notation, rendered with abcjs; "" for none
  * @property {number} defaultDurationSec  > 0; used when a routine slot doesn't override it
  * @property {TempoInfo | null} tempo  null when BPM is not meaningful
  * @property {boolean} archived  hidden by default and never randomly selected
@@ -43,12 +42,6 @@
  * @property {number | null} startBpm
  * @property {number | null} targetBpm
  * @property {number | null} currentBpm  edited manually in the exercise form
- */
-
-/**
- * @typedef {object} Attachment
- * @property {string} fileName  "practice-<exercise-id>-<n>.pdf" (SPEC §3.2); unique, acts as the attachment's id
- * @property {string} label  e.g. "Written out"; defaults to the original upload's file name
  */
 
 /**

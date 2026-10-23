@@ -8,6 +8,8 @@
 	<link rel="stylesheet" href="../theme.css">
 	<link rel="stylesheet" href="../base.css">
 	<script src="../base.js"></script>
+	<!-- draws snippets (ABC notation) as sheet music; vendored, see vendor/abcjs-LICENSE.md -->
+	<script src="vendor/abcjs-basic-min.js" defer></script>
 	<link rel="stylesheet" href="style.css">
 </head>
 
@@ -54,15 +56,14 @@
 				<p class="hint" id="libMsg" aria-live="polite" hidden></p>
 				<div id="libList"></div>
 			</div>
-			<p class="hint footer"><button type="button" class="chip" id="libCleanup">delete unused PDFs…</button> <span id="libCleanupMsg" aria-live="polite"></span></p>
 		</section>
 
 		<!-- exercise detail -->
 		<section class="view" id="view-exercise" hidden>
 			<div class="card" id="exDetail"></div>
-			<div class="card" id="exPdfs" hidden>
-				<div class="group">PDFs</div>
-				<div id="exPdfList"></div>
+			<div class="card" id="exSnippet" hidden>
+				<div class="group">snippet</div>
+				<div id="exSnippetBody"></div>
 			</div>
 			<div class="card" id="exHistory" hidden>
 				<div class="group">practice history</div>
@@ -113,9 +114,9 @@
 		<!-- player, and the summary of a finished session -->
 		<section class="view" id="view-play" hidden>
 			<div class="card player" id="plMain"></div>
-			<div class="card" id="plPdfs" hidden>
-				<div class="group">PDFs</div>
-				<div id="plPdfList"></div>
+			<div class="card" id="plSnippet" hidden>
+				<div class="group">snippet</div>
+				<div id="plSnippetBody"></div>
 			</div>
 		</section>
 
@@ -189,11 +190,10 @@
 				</div>
 			</div>
 			<div class="row top">
-				<span>PDFs</span>
+				<label for="fSnippet">snippet</label>
 				<div>
-					<div id="fAtts"></div>
-					<label class="chip filebtn">+ add PDFs<input type="file" id="fFile" accept="application/pdf" multiple hidden></label>
-					<span class="hint" id="fUploading"></span>
+					<textarea id="fSnippet" class="abctext" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="X:1&#10;M:4/4&#10;L:1/8&#10;K:C&#10;CDEF GABc | c2 B2 A2 G2 |]"></textarea>
+					<p class="hint">a short piece of music in ABC notation; shown as sheet music</p>
 				</div>
 			</div>
 			<ul class="error" id="fErrors" hidden></ul>
