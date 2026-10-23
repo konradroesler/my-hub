@@ -18,7 +18,7 @@ export function renderExercise(id) {
 	current = ex;
 	if (!ex) {
 		$('exDetail').innerHTML = '<p class="empty">exercise not found · <a href="#library">back to the library</a></p>';
-		$('exSnippet').hidden = $('exHistory').hidden = true;
+		$('exHistory').hidden = true;
 		return leave;
 	}
 	const tempo = ex.tempo && [['start', ex.tempo.startBpm], ['target', ex.tempo.targetBpm], ['current', ex.tempo.currentBpm]]
@@ -32,6 +32,7 @@ export function renderExercise(id) {
 		<div class="tags">${tagChips(ex.tagIds)}</div>
 		${ex.description ? `<div class="group sub">description</div><p class="desc">${esc(ex.description)}</p>` : ''}
 		${ex.focusOn.length ? `<div class="group sub">focus on</div><ul class="focus">${ex.focusOn.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+		${ex.snippet ? '<div class="group sub">snippet</div><div id="exSnippet"></div>' : ''}
 		<div class="facts">
 			<span><span class="group">duration</span> <b>${fmtDuration(ex.defaultDurationSec)}</b></span>
 			${tempo ? `<span><span class="group">bpm</span> ${tempo}</span>` : ''}
@@ -45,8 +46,7 @@ export function renderExercise(id) {
 			<button class="pill rose" data-act="delete">delete</button>
 		</div>`;
 
-	$('exSnippet').hidden = !ex.snippet;
-	if (ex.snippet) showSnippet($('exSnippetBody'), ex.snippet, {warnings: true});
+	if (ex.snippet) showSnippet($('exSnippet'), ex.snippet, {warnings: true});
 	$('exHistory').hidden = false;
 	renderHistory(ex);
 	return leave;

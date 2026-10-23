@@ -48,7 +48,6 @@ export function renderPlayer(id) {
 	const session = sessionById(id);
 	const run = autoplay === id;
 	autoplay = null;
-	$('plSnippet').hidden = true;
 	if (!session) {
 		$('plMain').innerHTML = '<p class="empty">session not found · <a href="#routines">back to routines</a></p>';
 		return;
@@ -209,11 +208,11 @@ function renderItem() {
 			<button class="pill rose" data-act="stop">stop</button>
 		</div>
 		${ex?.focusOn.length ? `<div class="group sub">focus on</div><ul class="focus big">${ex.focusOn.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+		${ex?.snippet ? '<div class="group sub">snippet</div><div id="plSnippet"></div>' : ''}
 		${tempo ? `<div class="facts"><span><span class="group">bpm</span> ${tempo}</span></div>` : ''}
 		<p class="upnext"><span class="group">up next</span> ${next ? esc(itemName(next)) : '<span class="soft">nothing, this is the last one</span>'}</p>
 		<p class="keys"><kbd>space</kbd> pause / resume</p>`;
-	$('plSnippet').hidden = !ex?.snippet;
-	if (ex?.snippet) showSnippet($('plSnippetBody'), ex.snippet);
+	if (ex?.snippet) showSnippet($('plSnippet'), ex.snippet);
 	updateClock();
 }
 
@@ -248,7 +247,6 @@ function renderSummary(s) {
 	const items = playable(s);
 	const total = items.reduce((sum, i) => sum + i.actualDurationSec, 0);
 	const done = items.filter(i => i.status === 'done').length;
-	$('plSnippet').hidden = true;
 	$('plMain').classList.remove('paused');
 	$('plMain').innerHTML = `
 		<h2>${s.status === 'completed' ? 'session complete' : s.status === 'stopped' ? 'session stopped' : 'session not started'}</h2>

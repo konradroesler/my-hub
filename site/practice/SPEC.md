@@ -155,7 +155,8 @@ type TempoInfo = {
 ```
 
 **Snippet.** A short piece of music to play, e.g. a lick, a pattern or a few bars of a study, written in [ABC notation](https://abcnotation.com/wiki/abc:standard:v2.1) and stored as text in `data.json`. It may be a complete tune with header fields (`X:`, `T:`, `M:`, `L:`, `K:`) or just a line of notes. It is drawn as sheet music with abcjs (§1) wherever it is shown (§5.1, §7.1):
-- The music is drawn in the theme's text colour, in both light and dark theme, and scales down to the width of its card, so it never scrolls sideways.
+- The music is drawn in the theme's text colour, in both light and dark theme. It is centred in its card, with its title (`T:`) centred over the music itself, and scales down to the width of the card, so it never scrolls sideways.
+- It is part of the exercise's main card, below the focus-on points, under the label "snippet"; never a separate card.
 - Notes are not interactive: clicking them does nothing.
 - If abcjs isn't available or throws, the ABC text is shown instead, with the hint "couldn't draw this snippet".
 
@@ -254,7 +255,7 @@ A log entry MUST be written whenever an item ends with `actualDurationSec > 0`, 
 ### 5.1 Features
 - **List view.** Show name, tags (as chips coloured by dimension), default duration, and whether the exercise has a snippet. Archived exercises are hidden unless a toggle is on.
 - **Filter and search.** Free-text search over name, description, and focusOn. A tag filter uses the same `allOf/anyOf/noneOf` semantics as routine slots. Tags are added to the filter by searching (by value or dimension name), not picked from a list of all tags, so they don't clutter the page; the filter shows only the tags it uses. Routine filter slots (§6.1) use the same editor.
-- **Detail view.** Show all fields, the snippet drawn as sheet music (§4.3), the tempo info, and a per-exercise practice history (§8). Below the snippet, the detail view lists what abcjs couldn't read in it (abcjs's warnings, as plain text), so mistakes can be found and fixed in the form.
+- **Detail view.** Show all fields, the snippet drawn as sheet music (§4.3) in the main card, the tempo info, and a per-exercise practice history (§8). Below the snippet, the detail view lists what abcjs couldn't read in it (abcjs's warnings, as plain text), so mistakes can be found and fixed in the form.
 - **Create and edit form.** Fields:
   - name (required)
   - description
@@ -332,7 +333,7 @@ The player runs a session item by item. **Once a session has started, the only i
 - **Countdown** for the current item, large and readable from a distance.
 - **Focus-on bullets**, shown prominently. This is the main content of the screen.
 - **Tempo:** the target and current BPM, if present.
-- **Snippet:** the exercise's snippet drawn as sheet music (§4.3), in its own card below the player, if the exercise has one. abcjs warnings are not shown here.
+- **Snippet:** the exercise's snippet drawn as sheet music (§4.3), in the player card below the focus-on bullets, if the exercise has one. abcjs warnings are not shown here.
 - **Up next:** the name of the following item.
 
 ### 7.2 Controls

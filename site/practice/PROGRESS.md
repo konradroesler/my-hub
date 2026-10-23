@@ -55,11 +55,11 @@ All steps of SPEC §9 are implemented. Afterwards, the tagging scheme of SPEC §
 
 ### Done after the import: snippets instead of PDFs (SPEC §4.3)
 
-- Each exercise has one `snippet`: ABC notation stored as text in `data.json`, drawn as sheet music with abcjs in the exercise detail (with abcjs's warnings below it) and in the player (a card below the player). The form has a plain monospaced textarea for it; no preview.
+- Each exercise has one `snippet`: ABC notation stored as text in `data.json`, drawn as sheet music with abcjs in the exercise detail (with abcjs's warnings below it) and in the player, inside the main card below the focus points, centred. The form has a plain monospaced textarea for it; no preview.
 - The PDF attachments are gone from the app: upload, viewer, the "delete unused PDFs…" cleanup and the attachment helpers in `storage.js`. The hub's `/api/attachments` and its `base.js` helpers are kept for later use.
 - `schemaVersion: 3`. `storage.js` migrates step by step: 1 → 2 (tags), then 2 → 3 (drops `attachments` and `nextAttachmentNumber`, adds `snippet: ""`). Old PDF files are left in `data/attachments/`; the user's real data had none.
 - The import (SPEC §12) accepts an optional `snippet` string; the library list shows ♪ for exercises with a snippet.
-- abcjs 6.7.1 is vendored as `vendor/abcjs-basic-min.js` with its licenses, loaded by a deferred classic `<script>` in `index.html` (`window.ABCJS`). It draws in `currentColor`, so `.abc { color: var(--ink) }` makes the notes follow the theme without re-rendering. Options: `responsive: 'resize'` (scales to the card width) and `selectTypes: false` (notes aren't clickable).
+- abcjs 6.7.1 is vendored as `vendor/abcjs-basic-min.js` with its licenses, loaded by a deferred classic `<script>` in `index.html` (`window.ABCJS`). It draws in `currentColor`, so `.abc { color: var(--ink) }` makes the notes follow the theme without re-rendering. `selectTypes: false` keeps the notes from being clickable. Centring: abcjs lays music out on a 740-wide staff and centres the title over all of it, so `showSnippet` draws once, measures the music (`tune.engraver.staffgroups`), and draws again with `staffwidth` set to that width. It then gives the SVG a viewBox and removes the fixed height abcjs puts on the container, so CSS (`max-width: 100%; height: auto; margin: 0 auto`) centres it and scales it down on narrow screens.
 - Tested against a throwaway server with a version 2 document (one exercise with a PDF attachment, `data.other` set): migrated and saved, `data.other` kept. Also the form (save, trimmed), the detail with valid and broken ABC (warnings listed), the fallback with `window.ABCJS` removed, the player and its summary, the import (snippet, and a non-string snippet as a warning), hard delete; light and dark theme (toggled live); 375px width without horizontal scroll, including the open form.
 
 ## Files
@@ -79,8 +79,8 @@ All modules are native ES modules in `js/`. They import each other with `./name.
 - `index.html`: page shell. Tab nav, the "session in progress" banner (`#sessionBanner`), then one `<section class="view" id="view-<name>">` per view: `library`, `exercise` (detail), `routines`, `routine` (editor), `review` (session review and ad-hoc builder), `play` (player and summary), `history`. The three modal dialogs sit outside `<main>`: the exercise form `<dialog id="exDialog">`, the log entry editor `<dialog id="logDialog">` and the import `<dialog id="importDialog">`.
 - Each view's cards are labelled with what they contain:
   - library: a "search" card (search, tags: the filter editor, archived toggle), then an "exercises <count>" card with the list and the "import" and "+ new exercise" buttons
-  - exercise: the detail card, then "snippet" (if the exercise has one), then "practice history"
-  - play: the player card, then "snippet" (if the current exercise has one)
+  - exercise: the detail card (the snippet is in it, below the focus points), then "practice history"
+  - play: the player card only (the snippet is in it, below the focus points)
   - routines: a "routines <count>" card with the list and the "build a session" and "+ new routine" buttons
   - routine: a card with name, description and actions, then an "exercises <count>" card with the slots, the total, "add an exercise" and "add a tag filter slot"
   - history: "sessions <count>", then "time per skill" (with the period switch), then "neglected"
@@ -95,8 +95,8 @@ All modules are native ES modules in `js/`. They import each other with `./name.
 - `js/tags.js`: the tags of `TAG_SCHEME`: `TAGS` (all, in scheme order), `DIMENSIONS`, `tagById` (undefined for ids not in the scheme), `dimensionOf`, `tagClass` (the dimension's tint), `sortTags(ids)`, `tagChips(ids)`, `searchTags(query)` (every word in the value or dimension name), `findTag(text)` (a value, an id or "dimension: value", ignoring case; used by the import).
 - `js/filter.js`: TagFilter logic. `matchesFilter` (allOf/anyOf/noneOf), `emptyFilter`, `isEmptyFilter`, `isValidSlotFilter` (a routine slot's filter needs at least one allOf/anyOf tag; the library filter has no such rule), read-only chips of a filter's tags (`filterSummary`, e.g. "+tone −advanced"), and the filter editor: `filterEditor(f)` renders it, `bindFilterEditor(root, getFilter, onChange)` wires it once with delegated events (suggestions update while typing without re-rendering; after a change `onChange` re-renders and the search box gets the focus back). Used by the library filter and by routine filter slots.
 - `js/library.js`: list view `renderLibrary()` = `renderFilter()` + `renderList()` (the text search and the archived toggle re-render only the list). Free-text search (`matchesSearch`: every word must appear in the name, description or a focus point; also used by the routine editor), the tag filter, a show-archived toggle; rows show tags, duration and ♪ if there is a snippet. Filter state is in memory only.
-- `js/exercise.js`: detail view `renderExercise(id)`. It shows description, then focus points, then duration and tempo; below that the snippet card and the history. Also "practise this now", archive/unarchive and the deletion rules (SPEC §5.3).
-- `js/snippet.js`: `showSnippet(el, abc, {warnings?})` draws a snippet into `el` with `ABCJS.renderAbc`; with `warnings` (the exercise detail) it lists abcjs's warnings as plain text. If abcjs is missing or throws, it shows the ABC text. Used by the exercise detail and the player.
+- `js/exercise.js`: detail view `renderExercise(id)`. It shows description, then focus points, the snippet, then duration and tempo; below that the history card. Also "practise this now", archive/unarchive and the deletion rules (SPEC §5.3).
+- `js/snippet.js`: `showSnippet(el, abc, {warnings?})` draws a snippet into `el` with `ABCJS.renderAbc`, centred and scaled to fit (see above); with `warnings` (the exercise detail) it lists abcjs's warnings as plain text. If abcjs is missing or throws, it shows the ABC text. Used by the exercise detail and the player.
 - `js/session.js`: the session model, no UI.
   - Lookups `exerciseById`, `routineById`, `sessionById`, and `activeSession()` (the one `in_progress` session, if any).
   - Slots: `slotExercise(slot)` (a fixed slot's exercise if playable: exists and not archived), `candidates(filter)` (non-archived matches), `slotProblem(slot)` (why it can't be played, e.g. "archived", "no matching exercises"), `identicalFilters(routine, slot)`, `slotEstimate(slot)` (`{sec, approx}`; a filter slot without override uses its candidates' mean default), `routineDuration(routine)` (playable slots only) and `fmtEstimate` ("≈25:55").
@@ -203,7 +203,7 @@ Snippets:
 - **abcjs is vendored**, not loaded from a CDN, so the hub works without internet access and loads nothing from third parties. It's the basic build (rendering only, no audio).
 - **Warnings only in the detail view**: they help fix a snippet after saving; the player stays clean.
 - **The snippet is not searched** by the library's free-text search: ABC text would make matches confusing.
-- In the player, the snippet is in its own card below the player card, where the PDFs were, so the focus points stay the main content (SPEC §7.1).
+- **The snippet is inside the main card** (decided by the user), in the detail and the player, below the focus points, so the focus points stay first (SPEC §7.1). The music is centred, with its title over it.
 
 Exercise import:
 
