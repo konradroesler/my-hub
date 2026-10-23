@@ -7,9 +7,20 @@ This document specifies a music practice app with two parts:
 
 It is written for implementing agents. Where it says **MUST**, the behaviour is required. **SHOULD** marks a strong default that may be revisited. Anything this document does not decide is listed under *Open questions*. Don't silently invent answers to those; flag them instead.
 
+The app has a single user, and there are no accounts.
+
 ---
 
-## 1. Glossary
+## 1. Tech stack
+
+- **Frontend:** vanilla HTML, CSS and JavaScript. There is **no build step**: no bundler, no transpiler, no framework, no npm dependencies in the browser code. Use native ES modules (`<script type="module">`).
+- **Types:** document data shapes with JSDoc `@typedef` comments, not TypeScript files.
+- **Server:** a small local HTTP server. It serves the static frontend and exposes a minimal storage API (§3.3). It runs on `localhost` only.
+- **Browser features** that may be relied on: `crypto.randomUUID()` (available because `localhost` is a secure context), `fetch`, `FormData`/`File`, the Screen Wake Lock API (optional; degrade gracefully), and the browser's built-in PDF viewer.
+
+---
+
+## 2. Glossary
 
 | Term | Meaning |
 |---|---|
@@ -20,25 +31,110 @@ It is written for implementing agents. Where it says **MUST**, the behaviour is 
 | **Template** | Informal name for a routine whose slots are all filters. It is not a separate type. |
 | **Session** | A concrete, resolved list of exercises that is actually practised. It is generated from a routine, or built ad hoc. |
 | **Log entry** | A record of one exercise actually practised, with the time spent and optional notes. |
+| **Attachment** | A PDF file belonging to one exercise. |
 
 ---
 
-## 2. Global conventions
+## 3. Storage
 
-- **IDs.** Every entity has an `id`, which is a UUID v4 string. IDs never change and are never reused.
-- **Timestamps.** Timestamps are ISO 8601 strings in UTC, e.g. `"2026-10-20T14:57:00Z"`.
-- **Durations.** Durations are integers in **seconds**.
-- **Tempo.** Tempo is an integer in BPM.
-- **Persistence.** Structured data is stored as JSON. Attachments are stored as plain files, and JSON only holds references (relative paths) to them, never file contents. The concrete storage layout is decided separately. Implementations MUST access storage through a thin storage interface (load/save per collection, read/write attachment file) so the backend can be swapped later.
-- **Schema versioning.** Each persisted JSON document MUST include a top-level `schemaVersion` integer, starting at `1`.
+Storage is provided by the hub's existing server (`server.py`, Python standard library). The app does not ship its own server; it is an applet in `site/practice/` and uses the hub's shared storage API as-is.
+
+### 3.1 Layout on disk
+
+```
+data/
+├── data.json                       # shared by all hub applets
+└── attachments/                    # shared by all hub applets
+    ├── practice-3f2a…-1.pdf
+    ├── practice-3f2a…-2.pdf
+    └── practice-9bc0…-1.pdf
+```
+
+- **`data.json`** is one JSON object shared by every applet in the hub. Each applet owns one top-level key. This app's whole document (§4.1) lives under **`data.practice`**. The app MUST NOT read or write any other key.
+- **`attachments/`** sits next to `data.json` and is also shared by all applets. The server creates it at startup.
+
+### 3.2 Attachment file naming
+
+- The file name is `practice-<exercise-id>-<n>.pdf`. The `practice-` prefix is required because the folder is shared with other applets. `<exercise-id>` is the owning exercise's UUID, and `<n>` is a positive integer, ascending per exercise and starting at 1.
+- **Choosing `n`:** a new attachment gets `n = 1 + the highest n ever used for that exercise`. To make that possible, each exercise stores a counter, `nextAttachmentNumber` (§4.3). Numbers are never reused. If attachment 2 is removed, the next upload is still 3, not 2. This way a stale reference can never point at the wrong file.
+- Only PDF files are accepted (MIME type `application/pdf`, extension `.pdf`). The server accepts any file, so the **client** MUST enforce this before uploading.
+- Exercises store only the file name. They never store an absolute path or the file contents.
+
+### 3.3 Server storage API
+
+The server is the only component that touches the disk. Browser code MUST NOT call `fetch` on these endpoints directly; it uses the shared helpers in `site/base.js` (loaded by every applet via `template.html`). A small `storage.js` module in the app MAY wrap these helpers (e.g. to read and write `data.practice`), but MUST NOT add other ways of storing data. `localStorage` is allowed only for throwaway UI state, not for app data.
+
+| Method & path | Body | Behaviour |
+|---|---|---|
+| `GET /api/data` | — | Returns the whole shared `data.json`. If the file doesn't exist yet, returns `{}`. |
+| `POST /api/data` | JSON | Replaces the **whole** shared `data.json`. Must be valid JSON, otherwise `400`. The write is atomic (temporary file, then rename). |
+| `GET /api/attachments` | — | JSON array of all file names in `attachments/` (all applets), sorted. |
+| `GET /api/attachments/<file-name>` | — | Returns the file, with `Content-Type` guessed from the extension (`application/pdf` for `.pdf`). `404` if missing. |
+| `POST /api/attachments/<file-name>` | raw bytes | Saves the body as that file, replacing it if it exists. The write is atomic. |
+| `DELETE /api/attachments/<file-name>` | — | Deletes the file. **`404` if it doesn't exist.** |
+
+`<file-name>` is URL-encoded. The server rejects with `400` only names that are empty, start with `.`, or contain `/` or `\`. It does not check the `practice-…` pattern, the file type, or the size; there is no upload size limit.
+
+Client helpers (`base.js`):
+
+```js
+const data = await load();          // whole data.json; {} if empty
+await save(data);                   // POST /api/data, replaces the whole file
+const [S, persist] = await store('practice', defaults);
+                                    // S = data.practice (or defaults); persist() does
+                                    // load → set data.practice = S → save, queued
+
+await listAttachments();            // ["practice-3f2a…-1.pdf", ...]
+await loadAttachment(name);         // Blob
+await saveAttachment(name, file);   // file: Blob, File or string
+await deleteAttachment(name);       // throws on 404
+```
+
+The four attachment helpers throw on any failure (network error or non-2xx status). `load()`/`save()` throw only on network errors.
+
+Client rules:
+- **Never save a fresh object.** `POST /api/data` replaces the whole shared file, so always `load()` first, change only `data.practice`, then `save()` the full object. `store()` does this for you and is the preferred way.
+- **Empty document.** `data.practice` is missing on first run (and `GET /api/data` may return `{}`). The app MUST then start from the empty document of §4.1.
+- **File names:** before any attachment call, the client MUST validate names against `^practice-[0-9a-f-]{36}-[1-9][0-9]*\.pdf$`, since the server doesn't.
+- **Offline:** if a request fails, show the hub's "hub offline" notice (`hubOffline(true)` in `base.js`) instead of silently losing changes. `store()` does this automatically.
+- **Concurrency:** single user, last write wins. No locking beyond the server's atomic writes.
+
+### 3.4 Write ordering (consistency)
+
+Data and files are written separately, so the order matters. The rule is that `data.practice` must never reference a file that doesn't exist. Orphaned files with no reference are tolerated.
+
+- **Adding attachments:** upload the files first, then save `data.json`.
+- **Removing attachments** (including hard-deleting an exercise): save `data.json` first, then delete the files. A `404` from the delete (file already gone) MUST be treated as success.
+- **Cancelling** an edit form after uploading files: delete those just-uploaded files on a best-effort basis (ignore errors).
 
 ---
 
-## 3. Data model
+## 4. Data model
 
-The shapes below are shown in TypeScript-like notation. `?` means optional, and `| null` means the field is present but may be null.
+The shapes below are written as JSDoc-style types in TypeScript notation for readability. `?` means optional, and `| null` means the field is present but may be null.
 
-### 3.1 Tag
+### 4.1 Document root (`data.practice` in `data.json`)
+
+```ts
+type DataDocument = {
+  schemaVersion: 1;
+  tags: Tag[];
+  exercises: Exercise[];
+  routines: Routine[];
+  sessions: Session[];
+  log: LogEntry[];
+};
+```
+
+An empty document has `schemaVersion: 1` and empty arrays.
+
+**Conventions:**
+- **IDs:** every entity has an `id`, which is a UUID v4 string from `crypto.randomUUID()`. IDs never change and are never reused.
+- **Timestamps:** ISO 8601 strings in UTC, e.g. `"2026-10-20T14:57:00Z"`.
+- **Durations:** integers in **seconds**.
+- **Tempo:** integers in BPM.
+
+### 4.2 Tag
 
 ```ts
 type Tag = {
@@ -46,7 +142,7 @@ type Tag = {
   name: string;            // unique, case-insensitive
   kind: "skill" | "meta";  // skill = what is trained (tone, technique, intonation, tempo, time, ear…)
                            // meta  = other properties (difficulty, key, source book, style…)
-  color?: string;          // optional display colour, e.g. "#3b82f6"
+  color?: string;          // optional display colour
   createdAt: string;
   updatedAt: string;
 };
@@ -55,16 +151,17 @@ type Tag = {
 - Exercises reference tags **by id**. Renaming a tag therefore MUST NOT require touching exercises or routines.
 - Routine filters MAY use tags of either kind. The UI SHOULD put skill tags first when building filters.
 
-### 3.2 Exercise
+### 4.3 Exercise
 
 ```ts
 type Exercise = {
   id: string;
   name: string;
-  description: string;            // free text / markdown: what to play and how
+  description: string;            // free text: what to play and how
   focusOn: string[];              // short bullet points shown large during practice; ideally 1–5
   tagIds: string[];               // references Tag.id; may be empty
-  attachments: Attachment[];      // 0..n
+  attachments: Attachment[];      // 0..n, PDF only
+  nextAttachmentNumber: number;   // starts at 1; see §3.2
   defaultDurationSec: number;     // > 0; used when a routine slot doesn't override it
   tempo: TempoInfo | null;        // null for exercises where BPM is not meaningful
   archived: boolean;              // archived exercises are hidden by default and never randomly selected
@@ -75,19 +172,16 @@ type Exercise = {
 type TempoInfo = {
   startBpm: number | null;
   targetBpm: number | null;
-  currentBpm: number | null;      // updated from practice (see §7.4)
+  currentBpm: number | null;      // edited manually in the exercise form
 };
 
 type Attachment = {
-  id: string;
-  kind: "pdf" | "audio" | "image" | "other";
-  path: string;                   // relative path to the stored file
-  label: string;                  // e.g. "Written out", "Example recording"
-  mimeType: string;
+  fileName: string;               // "<exercise-id>-<n>.pdf"; unique, acts as the attachment's id
+  label: string;                  // e.g. "Written out"; defaults to the original upload's file name
 };
 ```
 
-### 3.3 Routine and Slot
+### 4.4 Routine and Slot
 
 ```ts
 type Routine = {
@@ -127,17 +221,18 @@ type TagFilter = {
 - A plain list of exercises is a routine with only fixed slots.
 - A template is a routine with only filter slots.
 - Mixed routines are allowed and expected, e.g. a fixed warm-up followed by random technique slots.
-- Duplicate filters are allowed and meaningful. Three `tone` slots means three different tone exercises (see §5).
+- Duplicate filters are allowed and meaningful. Three `tone` slots means three different tone exercises (see §6.2).
 - Converting a filter slot into a fixed slot is how you assign exercises to a template by hand. The UI MUST support this per slot.
+- Each exercise has a single duration. There are no repetitions (no "3 × 2 min").
 
-### 3.4 Session
+### 4.5 Session
 
 ```ts
 type Session = {
   id: string;
   routineId: string | null;       // null for ad-hoc sessions
   name: string;                   // defaults to routine name + date
-  status: "planned" | "in_progress" | "completed" | "abandoned";
+  status: "planned" | "in_progress" | "completed" | "stopped";
   items: SessionItem[];
   createdAt: string;
   startedAt: string | null;
@@ -147,16 +242,17 @@ type Session = {
 type SessionItem = {
   id: string;
   slotId: string | null;          // slot it was resolved from, if any
-  exerciseId: string | null;      // null only if the slot could not be resolved (see §5)
+  exerciseId: string | null;      // null only if the slot could not be resolved (see §6.2)
   plannedDurationSec: number;
-  actualDurationSec: number;      // time actually spent; 0 until played
-  status: "pending" | "active" | "done" | "skipped" | "unresolved";
+  actualDurationSec: number;      // practised time, excluding pauses; 0 until played
+  status: "pending" | "active" | "done" | "incomplete" | "unresolved";
 };
 ```
 
-A session is a **snapshot**. Later edits to the routine MUST NOT change existing sessions.
+- An item is `done` when its countdown reaches 0. It is `incomplete` when the session is stopped while the item is active.
+- A session is a **snapshot**. Later edits to the routine MUST NOT change existing sessions.
 
-### 3.5 LogEntry
+### 4.6 LogEntry
 
 ```ts
 type LogEntry = {
@@ -165,21 +261,21 @@ type LogEntry = {
   sessionId: string | null;       // null if practised standalone from the library
   startedAt: string;
   durationSec: number;            // actual time spent, > 0
-  bpmReached: number | null;
-  note: string;                   // may be empty
+  bpmReached: number | null;      // can only be added afterwards, in the log view
+  note: string;                   // can only be added afterwards, in the log view; may be empty
 };
 ```
 
-A log entry MUST be written when an exercise is finished with `actualDurationSec > 0`. That covers both a completed exercise and a skipped one that was partly practised. Skipped items with 0 seconds produce no entry.
+A log entry MUST be written whenever an item ends with `actualDurationSec > 0`, whether it ended as `done` or as `incomplete`.
 
 ---
 
-## 4. Exercise library
+## 5. Exercise library
 
-### 4.1 Features
-- **List view.** Show name, tags (as coloured chips), default duration, and whether attachments exist. Archived exercises are hidden unless a toggle is on.
+### 5.1 Features
+- **List view.** Show name, tags (as coloured chips), default duration, and whether a PDF is attached. Archived exercises are hidden unless a toggle is on.
 - **Filter and search.** Free-text search over name, description, and focusOn. A tag filter uses the same `allOf/anyOf/noneOf` semantics as routine slots.
-- **Detail view.** Show all fields, render attachments (PDF viewer, audio player, image), the tempo info, and a per-exercise practice history (see §8).
+- **Detail view.** Show all fields, the attached PDFs (embedded with the browser's PDF viewer, e.g. via `<iframe>` or `<embed>`), the tempo info, and a per-exercise practice history (§8).
 - **Create and edit form.** Fields:
   - name (required)
   - description
@@ -187,30 +283,33 @@ A log entry MUST be written when an exercise is finished with `actualDurationSec
   - tags (multi-select, with "create new tag" inline)
   - default duration (required; input as minutes and seconds)
   - tempo (optional group of three BPM fields)
-  - attachments (upload, label, remove)
+  - PDF attachments (`<input type="file" accept="application/pdf" multiple>`; set a label for each; remove)
+
+  A new exercise's `id` is generated when the form opens, so that uploaded files can be named before the first save. Persistence follows §3.4.
 - **Practise this now.** Starts the player with an ad-hoc single-item session.
 - **Archive / unarchive.**
 
-### 4.2 Validation
+### 5.2 Validation
 - `name` must be non-empty.
 - `defaultDurationSec` must be greater than 0.
 - BPM values must be positive integers or null.
 - `focusOn` entries are trimmed, and empty entries are dropped.
+- Only PDF files are accepted.
 
-### 4.3 Deletion rules
-- **Exercise.** Hard deletion is allowed only if no routine slot and no log entry references it. Otherwise the UI MUST offer **archive** instead and list the referencing routines.
+### 5.3 Deletion rules
+- **Exercise.** Hard deletion is allowed only if no routine slot and no log entry references it. Otherwise the UI MUST offer **archive** instead and list the referencing routines. A hard delete also deletes the exercise's attachment files, following the order in §3.4.
 - **Tag.** Deleting a tag removes it from all exercises. If any routine filter references the tag, deletion MUST be blocked and the referencing routines listed.
-- **Attachment.** Removing an attachment deletes its file, unless another exercise references the same path.
+- **Attachment.** Removing an attachment from an exercise deletes its file, following the order in §3.4.
 
-### 4.4 Tag management
+### 5.4 Tag management
 - A screen to create, rename, recolour, change the kind of, and delete tags.
 - It shows each tag's usage count.
 
 ---
 
-## 5. Routine planner
+## 6. Routine planner
 
-### 5.1 Editing
+### 6.1 Editing
 - Create, rename, duplicate, and delete routines. Deleting a routine does not delete its past sessions; they keep `routineId` as a dangling reference.
 - Add a slot as either fixed (pick an exercise) or filter (build a TagFilter). Slots can be reordered and removed.
 - Each slot has an optional duration override.
@@ -220,7 +319,7 @@ A log entry MUST be written when an exercise is finished with `actualDurationSec
 - Each filter slot shows a **candidate count** (non-archived matching exercises). If the count is 0, or lower than the number of identical filters in the routine, it shows a warning.
 - **Fix slot:** converts a filter slot into a fixed slot by choosing from its candidates.
 
-### 5.2 Generating a session from a routine
+### 6.2 Generating a session from a routine
 
 The input is a Routine plus the practice log. The output is a Session with status `planned`.
 
@@ -231,11 +330,11 @@ The input is a Routine plus the practice log. The output is a Session with statu
    - Candidates are non-archived exercises that match the filter **and** are not already used in this session. "Already used" includes the fixed slots from step 1.
    - If no candidates remain, relax the rule: allow exercises already in the session, but still never the item directly before this one.
    - If there are still no candidates, create an `unresolved` item.
-   - Otherwise, pick one by **weighted random selection** (§5.3).
+   - Otherwise, pick one by **weighted random selection** (§6.3).
 3. **Planned duration.** `plannedDurationSec = slot.durationSec ?? exercise.defaultDurationSec`.
 4. **Ordering.** Items keep the routine's slot order. Resolution order only affects which exercises get chosen.
 
-Before starting, the UI MUST show the generated session. The user can then:
+**Review before starting.** Before the session starts, the UI MUST show the generated session. This is the only point at which the session's contents can be changed. The user can:
 - **Re-roll** any filter-derived item. This picks a different candidate under the same rules and excludes the current choice.
 - **Swap** any item for a specific exercise.
 - Edit planned durations.
@@ -243,133 +342,93 @@ Before starting, the UI MUST show the generated session. The user can then:
 
 Unresolved items MUST be visibly flagged. Starting the session skips them.
 
-### 5.3 Weighted random selection
+### 6.3 Weighted random selection
 
 ```
 daysSince(e) = whole days since the most recent LogEntry for e
                (exercises never practised: treat as CAP)
-weight(e)    = 1 + min(daysSince(e), CAP)       // CAP default: 30
+weight(e)    = 1 + min(daysSince(e), CAP)       // CAP = 30
 ```
 
-Select with probability proportional to weight. `CAP` is a setting. A setting for "uniform random", where all weights are 1, SHOULD exist. The selection function MUST accept an injectable random source so tests can be deterministic.
+Select with probability proportional to weight. `CAP` is a named constant in a single config module. The selection function MUST accept an injectable random source.
 
-### 5.4 Ad-hoc sessions
+### 6.4 Ad-hoc sessions
 A user can build a session directly by picking exercises, without a routine. They can optionally save it as a new routine made of fixed slots.
 
 ---
 
-## 6. Practice player
+## 7. Practice player
 
-The player runs a session item by item.
+The player runs a session item by item. **Once a session has started, the only interactions are pausing/resuming and stopping.** There is no skipping, going back, extending time, rating, or entering notes during a session. Notes and BPM can be added to the log afterwards (§8.3).
 
-### 6.1 Display during an item
+### 7.1 Display during an item
 - **Exercise name**, plus a progress indicator (e.g. "3 / 6") and a session time remaining estimate.
 - **Countdown** for the current item, large and readable from a distance.
 - **Focus-on bullets**, shown prominently. This is the main content of the screen.
 - **Tempo:** the target and current BPM, if present.
-- **Attachments**, one tap away: an inline PDF/image viewer and an audio player. Audio playback MUST NOT stop the timer.
+- **PDF:** the exercise's PDF attachments, displayed embedded. Viewing or scrolling a PDF does not count as interacting with the session.
 - **Up next:** the name of the following item.
 
-### 6.2 Controls
-- Pause / resume
-- Skip to the next item. This marks the current item `skipped` and records the time spent so far.
-- Previous item
-- **Extend**, which adds time to the current item. The default is +2 min, configurable.
-- End session early. This sets status `abandoned` if any items are pending, otherwise `completed`.
+### 7.2 Controls
+- **Pause / resume.** Pauses the countdown. Paused time does not count towards `actualDurationSec`.
+- **Stop.** Ends the session immediately. The active item becomes `incomplete`, and the session's status becomes `stopped`. Stop asks for confirmation.
 
-### 6.3 Transitions
-- When the countdown reaches 0, play an audible cue and mark the item `done`.
-- **Auto-advance** (default on) starts a **transition buffer**: a short countdown before the next item (default 10 s, configurable, 0 allowed) that shows the next exercise. Turning auto-advance off means the player waits for the user to press "Next".
-- Planned durations are targets. `actualDurationSec` records real time and excludes paused time.
+### 7.3 Transitions
+- When an item's countdown reaches 0, play a short audible cue and mark the item `done`.
+- The player then **auto-advances** through a **transition buffer**: a short countdown before the next item (constant, default 10 s) that shows which exercise comes next. Pause and stop also work during the buffer.
+- After the last item the session status becomes `completed`, and a summary is shown (total time, items done).
 
-### 6.4 Tools available in the player
-- **Metronome.** BPM is adjustable and prefilled from `currentBpm`, or else `startBpm`, or else 80. Start/stop, an accent on beat 1, and a selectable beats-per-bar.
-- **Drone.** A sustained reference pitch. Selectable pitch class and octave, volume, and a reference A configurable (default 440 Hz).
-- The metronome and drone are independent of the timer and can run together. Audio timing MUST use a scheduling approach that doesn't drift, e.g. look-ahead scheduling on an audio clock rather than plain interval timers.
+### 7.4 Device behaviour
+- Keep the screen awake while a session is in progress, if the Screen Wake Lock API is available.
+- The state of an in-progress session (current item and elapsed time) SHOULD survive a page reload, so the session can be resumed.
 
-### 6.5 Device behaviour
-- Keep the screen awake while a session is in progress, if the platform allows it.
-- The state of an in-progress session (current item and elapsed time) SHOULD survive a reload, so the session can be resumed.
-
-### 6.6 After each item (optional prompt)
-After an item is done or skipped with time spent, show a quick, skippable prompt:
-- **BPM reached**, if the exercise has tempo info. It is prefilled with the metronome's last BPM.
-- **Note** (one line)
-- If a BPM is entered, offer to update the exercise's `currentBpm`. Don't update it silently.
-
-The prompt MUST NOT block auto-advance. If it is ignored, the log entry is still written without BPM or note.
+### 7.5 Persistence during a session
+The session record and its log entries are saved (`POST /api/data`, via `store()`) at the start of the session, when each item ends, and when the session is paused or stopped. This way a crash loses at most the progress on the current item.
 
 ---
 
-## 7. Practice log and history
+## 8. Practice log and history
 
-### 7.1 Recording
-Log entries are written as described in §3.5. The session record and its log entries are saved when each item ends, not only when the session ends, so that crashes lose at most the current item.
+### 8.1 Recording
+Log entries are written as described in §4.6 and §7.5.
 
-### 7.2 Views
-- **History list:** past sessions with date, routine name, total time, and completed/skipped counts. A session can be expanded to show its items and notes.
-- **Per-exercise history:** dates, durations, BPM over time (a simple line chart when BPM data exists), and notes.
+### 8.2 Views
+- **History list:** past sessions with date, routine name, total time, and completed/incomplete counts. A session can be expanded to show its items and notes.
+- **Per-exercise history:** dates, durations, BPM over time (a simple line chart drawn with SVG or canvas when BPM data exists), and notes.
 - **Time per skill tag** over a selectable period (week / month / custom). If an exercise has several skill tags, its time counts towards each of them.
 - **Neglected:** non-archived exercises sorted by days since last practised. Never-practised exercises come first.
 
-### 7.3 Editing
-Log entries can be edited (note, BPM, duration) and deleted.
+### 8.3 Editing
+Log entries can be edited (note, BPM reached, duration) and deleted. This is where notes and BPM get added after a session.
 
 ---
 
-## 8. Settings
+## 9. Testing
 
-| Setting | Default |
-|---|---|
-| Random selection mode | weighted |
-| Weight cap (`CAP`) | 30 days |
-| Auto-advance | on |
-| Transition buffer | 10 s |
-| Extend amount | 120 s |
-| Show post-item prompt | on |
-| Reference pitch A | 440 Hz |
-| Cue sound volume | medium |
-
-Settings are persisted as JSON like everything else.
-
----
-
-## 9. Core logic to unit-test
-
-These functions SHOULD be pure, with storage and randomness injected:
-- `matchesFilter(exercise, filter)`
-- `candidatesFor(slot, exercises, usedIds)`
-- `weight(exercise, log, now, cap)`
-- `generateSession(routine, exercises, log, now, rng)`, covering:
-  - no duplicate exercises when enough candidates exist
-  - relaxation when they don't
-  - unresolved items
-  - fixed slots resolved before filter slots
-  - slot order preserved
-- `rerollItem(session, itemId, …)`, which never returns the current exercise if an alternative exists
-- `estimatedRoutineDuration(routine, exercises)`
-- Player timer state machine: pause, extend, skip, previous, auto-advance, buffer, resume after reload
-- Deletion guards (§4.3)
+To be determined.
 
 ---
 
 ## 10. Suggested implementation order
 
-1. Data model, storage interface, and tags with exercise CRUD (library list, detail, form, attachments).
-2. Routines with fixed slots only, plus the player (timer, controls, transitions, focus display). At this point the app is usable.
-3. Practice log, with writes from the player and the history views.
-4. Filter slots, session generation, weighted random selection, and re-roll/swap.
-5. Tempo tracking, the post-item prompt, the metronome, and the drone.
+1. The applet skeleton from `site/template.html`, an optional `storage.js` wrapper over the `base.js` helpers (§3.3), and the JSDoc data types. The server already exists.
+2. Tags and exercise CRUD: library list, detail view, form, PDF attachments.
+3. Routines with fixed slots only, plus the player (timer, pause/stop, transitions, focus and PDF display). At this point the app is usable.
+4. Practice log, with writes from the player and the history views.
+5. Filter slots, session generation, weighted random selection, and the review step (re-roll/swap).
 
 ---
 
-## 11. Out of scope (for now)
-- Concrete storage backend and file layout (decided separately; see §2)
-- User accounts, sync, multi-user
-- Recording yourself or analysing audio
-- Importing or exporting formats other than the native JSON
+## 11. Out of scope
+
+- User accounts, multi-user, sync
+- Attachment types other than PDF (no audio or images)
+- Recording audio
+- Metronome, tuner, drone, or any other audio tools
+- Repetitions within an item (e.g. "3 × 2 min")
+- Import or export formats other than the native `data.json`
+- Settings UI (defaults are constants in a config module)
 
 ## 12. Open questions
-- Target platform and tech stack (browser-only vs. a local server; framework vs. vanilla).
-- Whether sessions should support per-item repetitions (e.g. "3 × 2 min") in addition to a single duration.
-- Whether the drone needs instrument transposition (written vs. concert pitch).
+
+- Server runtime for the local HTTP server, e.g. Node.js with only the standard library, or Python's standard library. Either works, as long as it implements §3.3 and needs no third-party dependencies.
