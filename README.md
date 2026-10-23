@@ -1,15 +1,5 @@
-# Claudes original response
 
-## 1. Project folder
-
-```
-~/hub/
-  server.py
-  data/
-    data.json      ← created automatically
-```
-
-## 2. `server.py` (standard library only)
+## 1. `server.py` (standard library only)
 
 This serves everything in `public/` and stores your state in `data/data.json` through two endpoints.
 
@@ -31,7 +21,7 @@ async function save(data) {
 }
 ```
 
-## 3. NixOS configuration
+## 2. NixOS configuration
 
 ```nix
 services.tailscale.enable = true;
@@ -49,7 +39,7 @@ systemd.user.services.my-hub = {
 
 `%h` expands to your home directory. Run `sudo nixos-rebuild switch`, then `systemctl --user start my-hub` the first time; after that, it starts automatically when you log in. Check it with `systemctl --user status my-hub`, and after editing `server.py` restart it with `systemctl --user restart my-hub`. Changes to the HTML, CSS and JS files only need a browser refresh.
 
-## 4. Tailscale
+## 3. Tailscale
 
 1. Run `sudo tailscale up` and sign in.
 2. In the Tailscale admin console, under DNS, turn on **MagicDNS** and **HTTPS certificates**.
@@ -57,7 +47,7 @@ systemd.user.services.my-hub = {
 
 Your site is now at `https://<laptop-name>.<your-tailnet>.ts.net` with a valid certificate. Use **`serve`**, not `funnel`: funnel would make the site public on the internet.
 
-## 5. Your phone
+## 4. Your phone
 
 Install the Tailscale app, sign in with the same account, and open the `ts.net` address. "Add to Home Screen" makes it feel like an app. On the laptop itself, you can use either the `ts.net` address or `http://localhost:8000`. Both show the same data, since it lives on the server rather than in the browser.
 
