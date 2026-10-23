@@ -18,6 +18,7 @@ Never commit personal data, API keys or secrets.
 
 - Runs as a systemd user service: `systemctl --user restart my-hub` after changing `server.py`. Changes in `site/` need no restart.
 - Reached from other devices only via Tailscale (`tailscale serve`). Never bind to anything other than `127.0.0.1` and never use `tailscale funnel`.
+- `server.py` answers only `Host: 127.0.0.1:8000`, `localhost:8000` or a `*.ts.net` name (403 otherwise), rejects writes whose `Origin` is another site, and serves attachments with `Content-Security-Policy: sandbox`. Keep these checks; they stop other websites from reading or wiping the hub.
 
 ## Persistent data
 
