@@ -1,4 +1,5 @@
 import json
+import mimetypes
 import os
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
@@ -7,7 +8,8 @@ from urllib.parse import urlsplit, unquote
 HERE = Path(__file__).resolve().parent
 SITE = Path(os.environ.get("HUB_SITE", HERE / "site")).expanduser()
 DATA = Path(os.environ.get("HUB_DATA", HERE / "data")).expanduser() / "data.json"
-DATA.parent.mkdir(parents=True, exist_ok=True)
+ATTACHMENTS = DATA.parent / "attachments"
+ATTACHMENTS.mkdir(parents=True, exist_ok=True)
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
@@ -27,14 +29,32 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_GET(self):
-        if urlsplit(self.path).path == "/api/data":
+        path = urlsplit(self.path).path
+        if path == "/api/data":
             return self._send(200, DATA.read_bytes() if DATA.exists() else b"{}")
-        super().do_GET() 
+        if path == "/api/attachments":
+            names = sorted(f.name for f in ATTACHMENTS.iterdir() if f.is_file() and not f.name.startswith("."))
+            return self._send(200, json.dumps(names).encode())
+        if path.startswith("/api/attachments/"):
+            file = self._attachment(path)
+            if not file or not file.is_file():
+                return self._send(404, b'{"error":"not found"}')
+            return self._send(200, file.read_bytes(), mimetypes.guess_type(file.name)[0] or "application/octet-stream")
+        super().do_GET()
 
     def do_POST(self):
-        if urlsplit(self.path).path != "/api/data":
+        path = urlsplit(self.path).path
+        if path.startswith("/api/attachments/"):
+            file = self._attachment(path)
+            if not file:
+                return self._send(400, b'{"error":"invalid name"}')
+            tmp = file.with_name("." + file.name + ".tmp")
+            tmp.write_bytes(self._body())
+            os.replace(tmp, file)
+            return self._send(200, b'{"ok":true}')
+        if path != "/api/data":
             return self._send(404, b'{"error":"not found"}')
-        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        body = self._body()
         try:
             json.loads(body)
         except ValueError:
@@ -44,9 +64,27 @@ class Handler(SimpleHTTPRequestHandler):
         os.replace(tmp, DATA)          # atomic: no half-written files
         self._send(200, b'{"ok":true}')
 
-    def _send(self, code, body):
+    def do_DELETE(self):
+        path = urlsplit(self.path).path
+        file = self._attachment(path) if path.startswith("/api/attachments/") else None
+        if not file or not file.is_file():
+            return self._send(404, b'{"error":"not found"}')
+        file.unlink()
+        self._send(200, b'{"ok":true}')
+
+    def _body(self):
+        return self.rfile.read(int(self.headers.get("Content-Length", 0)))
+
+    def _attachment(self, path):
+        # Plain file names only: no subdirectories, no "..", no hidden files
+        name = unquote(path.removeprefix("/api/attachments/"))
+        if not name or name.startswith(".") or "/" in name or "\\" in name:
+            return None
+        return ATTACHMENTS / name
+
+    def _send(self, code, body, content_type="application/json"):
         self.send_response(code)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)

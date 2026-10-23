@@ -16,6 +16,30 @@ async function save(data) {
 	});
 }
 
+// Hub attachments: files in data/attachments/, addressed by plain file name (see CLAUDE.md).
+// All four throw if the hub can't be reached or the request fails.
+async function attachmentRequest(name, options) {
+	const res = await fetch('/api/attachments' + (name ? '/' + encodeURIComponent(name) : ''), options);
+	if (!res.ok) throw new Error(`attachment request failed: ${res.status}`);
+	return res;
+}
+
+async function listAttachments() {
+	return (await attachmentRequest('')).json();
+}
+
+async function loadAttachment(name) {
+	return (await attachmentRequest(name)).blob();
+}
+
+async function saveAttachment(name, file) {
+	await attachmentRequest(name, {method: 'POST', body: file});
+}
+
+async function deleteAttachment(name) {
+	await attachmentRequest(name, {method: 'DELETE'});
+}
+
 // Small "hub offline" notice, shown while the hub can't be reached.
 function hubOffline(off) {
 	let el = document.getElementById('hubOffline');

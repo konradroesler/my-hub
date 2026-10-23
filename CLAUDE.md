@@ -46,6 +46,31 @@ Rules:
 - Don't use `localStorage`, IndexedDB or cookies for persistent data. They're fine only for throwaway UI state (an open tab, a collapsed panel, the chosen theme).
 - Handle a failed `fetch` gracefully (show a small "hub offline" message) instead of silently losing changes.
 
+### Attachments
+
+Files (images, PDFs, anything not JSON) go in `data/attachments/` (git-ignored, like `data.json`), through `/api/attachments`:
+
+- `GET /api/attachments`: JSON array of all file names.
+- `GET /api/attachments/<name>`: the file.
+- `POST /api/attachments/<name>`: saves the raw request body as that file, replacing it if it exists.
+- `DELETE /api/attachments/<name>`: removes the file (404 if missing).
+
+Names are plain file names, URL-encoded: no `/` or `\`, no leading `.`. Letters, digits, spaces, dashes and dots are fine, e.g. `<text>-<number>.<extension>`. Invalid names get a 400.
+
+Use the helpers in `base.js`, which throw on any failure (catch and show "hub offline"):
+
+```js
+await listAttachments();             // ["todo-1.png", ...]
+await loadAttachment(name);          // Blob
+await saveAttachment(name, file);    // file: Blob, File or string
+await deleteAttachment(name);
+```
+
+Rules:
+
+- The folder is shared by all applets, so prefix file names with your applet's name, e.g. `todoboard-3.png`.
+- Keep any metadata about a file (title, order, which item it belongs to) in your applet's key in `data.json`, and refer to the file by name.
+
 ## Applet design
 
 - Start from `template.html`, which links `theme.css`, `base.css` and `base.js`.
