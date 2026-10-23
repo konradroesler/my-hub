@@ -418,7 +418,8 @@ Log entries can be edited (note, BPM reached, duration) and deleted. This is whe
 - Recording audio
 - Metronome, tuner, drone, or any other audio tools
 - Repetitions within an item (e.g. "3 × 2 min")
-- Import or export formats other than the native `data.json`
+- Export formats, and import formats other than the native `data.json` and the exercise import of §12
+- Importing PDF attachments, sessions, routines or log entries
 - Settings UI (defaults are constants in a config module)
 
 ---
@@ -437,3 +438,57 @@ An exercise can carry several tags per dimension.
 - The dimension ids are `skill`, `material`, `level` and `instrument`; a tag's id is the dimension id plus the value as a slug (§4.2).
 - Instruments in the app: general, flute, clarinet, saxophone, trumpet, trombone, violin, cello, piano, guitar, bass, drums, voice. More can be added in `config.js`.
 - Each dimension has one chip colour: skill area sage, material lavender, level peach, instrument sky.
+
+---
+
+## 12. Exercise import
+
+Exercises can be imported in bulk from a JSON file. The import checks every exercise and always shows a preview before anything is saved.
+
+### 12.1 Format
+
+```json
+{
+  "format": "practice-exercises",
+  "version": 1,
+  "exercises": [
+    {
+      "name": "Long tones in all registers",
+      "description": "Hold each note 8 beats, low to high.",
+      "focusOn": ["relaxed embouchure", "steady air"],
+      "tags": ["tone", "long tones", "beginner", "flute"],
+      "duration": "5:00",
+      "tempo": {"start": 60, "target": 80}
+    }
+  ]
+}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `name` | yes | Non-empty string. |
+| `description` | no | String. |
+| `focusOn` | no | Array of strings; trimmed, empty ones dropped. A single string counts as one point. |
+| `tags` | no | Array of strings, each a tag of the scheme (§11): its value (`"flute"`), its id (`"instrument:flute"`) or `"<dimension>: <value>"` (`"instrument: flute"`), ignoring case. |
+| `duration` | no | `"m:ss"`, `"h:mm:ss"` or a number of seconds; must be longer than 0. Without it, the default duration of new exercises is used. |
+| `tempo` | no | Object with any of `start`, `target`, `current`: positive whole BPM numbers. |
+
+- `format` and `version` are optional; if present they must be `"practice-exercises"` and `1`.
+- The top level may also be just the array of exercises.
+- Everything else is generated as for a new exercise: `id`, timestamps, no attachments, `nextAttachmentNumber: 1`, not archived. Ids or other fields in the file are ignored.
+
+### 12.2 Reading the file
+- The only input is a `.json` file chosen in the import dialog; choosing another file replaces it.
+- The file must contain valid JSON; otherwise the import shows an error and imports nothing.
+
+### 12.3 Validation and preview
+Each exercise is checked by the rules of §5.2 and gets one of three outcomes, shown in the preview:
+- **Error, not imported:** no name, a `duration` that isn't valid or not longer than 0, or an entry that isn't an object.
+- **Imported with warnings:** an unknown tag (left out), an invalid tempo value (left out), a missing duration (default used), or an unknown field (ignored, so a misnamed field like `focus` is noticed).
+- **Duplicate:** an exercise with the same name (ignoring case) already exists, or comes earlier in the same file. Duplicates are not imported unless the user opts in.
+
+The preview lists every exercise with its name, tags, duration and outcome, and a summary of how many will be imported. Nothing is saved until the user confirms.
+
+### 12.4 Saving
+- The imported exercises are added to `data.practice.exercises` with a single save (`store()`, §3.3). Existing exercises are never changed.
+- PDFs are attached afterwards in the exercise form.

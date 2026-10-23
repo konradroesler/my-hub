@@ -645,6 +645,80 @@ input[type=date] {
 	color: var(--rose-ink);
 }
 
+/* --- import dialog -------------------------------------------------------- */
+#impForm > * + * {
+	margin-top: 12px;
+}
+
+#impForm .hint,
+#impForm .summary {
+	margin-bottom: 0;
+}
+
+/* the file button: centered, in a theme tint, with the chosen file's name below */
+.filepick {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+}
+
+.filepick .chip {
+	font-size: .88rem;
+	padding: 6px 16px;
+	background: var(--tint);
+	border-color: var(--tint);
+	transition: filter .15s;
+}
+
+.filepick .chip:hover {
+	filter: brightness(.97);
+}
+
+.filepick .hint:empty {
+	display: none;
+}
+
+.improw {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 4px 12px;
+	padding: 10px 0;
+	border-bottom: 1px solid var(--line);
+}
+
+.improw:last-child {
+	border-bottom: 0;
+}
+
+.improw.skip .exname {
+	color: var(--soft);
+}
+
+.improw .exmeta {
+	align-items: center;
+}
+
+.improw .tags,
+.impnotes {
+	grid-column: 1 / -1;
+}
+
+.impnotes {
+	margin: 0;
+	padding-left: 18px;
+	font-size: .82rem;
+	color: var(--soft);
+}
+
+.impnotes .error {
+	margin: 0;
+}
+
+#libMsg {
+	margin: -4px 0 4px;
+}
+
 /* --- form ----------------------------------------------------------------- */
 .row.top {
 	align-items: start;
@@ -685,7 +759,8 @@ input[type=date] {
 }
 
 #exForm .controls,
-#logForm .controls {
+#logForm .controls,
+#impForm .controls {
 	margin-top: 18px;
 }
 

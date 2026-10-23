@@ -12,7 +12,7 @@ Status of the work on [SPEC.md](SPEC.md), which is the source of truth. Update t
 | 4 | Practice log, writes from the player, history views | **done** (the player's log writes were done in step 3) |
 | 5 | Filter slots, session generation, review step (re-roll/swap), ad-hoc sessions (§6.3) | **done** |
 
-All steps of SPEC §9 are implemented, and the tagging scheme of SPEC §11 replaced the user-made tags afterwards (see below). There are no open questions.
+All steps of SPEC §9 are implemented. Afterwards, the tagging scheme of SPEC §11 replaced the user-made tags, and the exercise import of SPEC §12 was added (see below). There are no open questions.
 
 ### Done after step 5: the fixed tagging scheme (SPEC §11)
 
@@ -47,6 +47,12 @@ All steps of SPEC §9 are implemented, and the tagging scheme of SPEC §11 repla
 - Unused PDFs (SPEC §3.4, the last open question, decided by the user): "delete unused PDFs…" under the library list.
 - Tested against a throwaway server: the editor (invalid filter, labels, identical-filter warning, fix, edit), 700 generated sessions (no exercise twice in a row; filter slots prefer unused candidates), re-roll never repeating the current choice and keeping an edited duration, swap with search, an unresolved slot whose only candidate is its neighbour (flagged, then swapped), the ad-hoc builder (kept across navigation, saved as a routine with the edited duration as override, started with its name), starting a routine while a session is in progress, the cleanup (deletes only unreferenced `practice-…` files, not other applets' files or used PDFs), the tag deletion block for filters; light and dark theme; 375px width without horizontal scroll.
 
+### Done after step 5: exercise import (SPEC §12)
+
+- "import" next to "+ new exercise" opens a dialog to choose a `.json` file (the only input; no pasting). A preview lists every exercise as new, name exists (skipped unless opted in), or error, with its warnings; "import n exercises" adds them with one save. SPEC §10 was changed so this is in scope.
+- The backdrop and navigation handling of the three modal dialogs is now shared in `modal.js`.
+- Tested against a throwaway server: invalid JSON, wrong format and version, a file with every kind of error and warning, duplicates in the library and in the file, the opt-in for duplicates, the saved exercises' fields, a plain array as top level, choosing another file, cancel saving nothing, the other dialogs still closing on backdrop and navigation; light and dark theme; 375px width without horizontal scroll.
+
 ## Files
 
 ```
@@ -60,9 +66,9 @@ practice/
 
 All modules are native ES modules in `js/`. They import each other with `./name.js` and share one level, so keep new modules there and don't nest folders. Most render with HTML template strings (escape with `esc()`) plus event delegation on static containers in `index.html`.
 
-- `index.html`: page shell. Tab nav, the "session in progress" banner (`#sessionBanner`), then one `<section class="view" id="view-<name>">` per view: `library`, `exercise` (detail), `routines`, `routine` (editor), `review` (session review and ad-hoc builder), `play` (player and summary), `history`. The two modal dialogs sit outside `<main>`: the exercise form `<dialog id="exDialog">` and the log entry editor `<dialog id="logDialog">`.
+- `index.html`: page shell. Tab nav, the "session in progress" banner (`#sessionBanner`), then one `<section class="view" id="view-<name>">` per view: `library`, `exercise` (detail), `routines`, `routine` (editor), `review` (session review and ad-hoc builder), `play` (player and summary), `history`. The three modal dialogs sit outside `<main>`: the exercise form `<dialog id="exDialog">`, the log entry editor `<dialog id="logDialog">` and the import `<dialog id="importDialog">`.
 - Each view's cards are labelled with what they contain:
-  - library: a "search" card (search, tags: the filter editor, archived toggle), then an "exercises <count>" card with the list and the "+ new exercise" button, then the "delete unused PDFs…" button
+  - library: a "search" card (search, tags: the filter editor, archived toggle), then an "exercises <count>" card with the list and the "import" and "+ new exercise" buttons, then the "delete unused PDFs…" button
   - routines: a "routines <count>" card with the list and the "build a session" and "+ new routine" buttons
   - routine: a card with name, description and actions, then an "exercises <count>" card with the slots, the total, "add an exercise" and "add a tag filter slot"
   - history: "sessions <count>", then "time per skill" (with the period switch), then "neglected"
@@ -76,7 +82,7 @@ All modules are native ES modules in `js/`. They import each other with `./name.
   - `unusedPdfs()`: `practice-…` files that no exercise refers to, neither in `data.json` as it is now on the hub nor in `doc`.
   - Failed attachment calls show "hub offline". Only a successful `persist()` hides the notice again.
 - `js/util.js`: `esc`, `fmtDuration` (330 → "5:30", 3930 → "1:05:30"), `parseDuration` ("5:30" → 330, "5" → 300, "1:05:30" → 3930, "" → null, else NaN), `fmtDate`, `fmtDateTime`, `fmtDayTime` ("Fri 14:57"), `startOfDay`, `daysBetween` (calendar days, local time), `byName`, `plural`, `list`.
-- `js/tags.js`: the tags of `TAG_SCHEME`: `TAGS` (all, in scheme order), `DIMENSIONS`, `tagById` (undefined for ids not in the scheme), `dimensionOf`, `tagClass` (the dimension's tint), `sortTags(ids)`, `tagChips(ids)`, `searchTags(query)` (every word in the value or dimension name).
+- `js/tags.js`: the tags of `TAG_SCHEME`: `TAGS` (all, in scheme order), `DIMENSIONS`, `tagById` (undefined for ids not in the scheme), `dimensionOf`, `tagClass` (the dimension's tint), `sortTags(ids)`, `tagChips(ids)`, `searchTags(query)` (every word in the value or dimension name), `findTag(text)` (a value, an id or "dimension: value", ignoring case; used by the import).
 - `js/filter.js`: TagFilter logic. `matchesFilter` (allOf/anyOf/noneOf), `emptyFilter`, `isEmptyFilter`, `isValidSlotFilter` (a routine slot's filter needs at least one allOf/anyOf tag; the library filter has no such rule), read-only chips of a filter's tags (`filterSummary`, e.g. "+tone −advanced"), and the filter editor: `filterEditor(f)` renders it, `bindFilterEditor(root, getFilter, onChange)` wires it once with delegated events (suggestions update while typing without re-rendering; after a change `onChange` re-renders and the search box gets the focus back). Used by the library filter and by routine filter slots.
 - `js/library.js`: list view `renderLibrary()` = `renderFilter()` + `renderList()` (the text search and the archived toggle re-render only the list). Free-text search (`matchesSearch`: every word must appear in the name, description or a focus point; also used by the routine editor), the tag filter, a show-archived toggle; rows show tags, duration and a PDF count. Filter state is in memory only.
 - `js/exercise.js`: detail view `renderExercise(id)`. It shows description, then focus points, then duration and tempo, the embedded PDFs, and the history. Also "practise this now", archive/unarchive and the deletion rules (SPEC §5.3).
@@ -97,6 +103,8 @@ All modules are native ES modules in `js/`. They import each other with `./name.
   - State `P`: the current item's time is `elapsedMs` plus the time since `since` while running. `tick()` (every 250 ms) ends items whose time is up and carries any time past the end into the next item, so a throttled background tab doesn't lose time.
   - Saved: at start, when an item ends, on pause, on stop, every `CHECKPOINT_SEC` while running, and when the page is hidden. Leaving the view pauses (and so saves).
   - Wake lock while a session is in progress, requested again when the page shows. Space toggles pause. The tabs are hidden while playing (`body.playing`).
+- `js/modal.js`: `closeOnBackdrop(dialog)`, shared by the three modal dialogs: a click on the backdrop (only when the press also started there) and navigation close it; Escape closes it natively.
+- `js/import.js`: the exercise import (SPEC §12), `openImport(done)`. `readImport` (the whole file, `JSON.parse`) and `checkExercise` (one exercise: errors skip it, warnings don't) build the entries the preview shows; the submit adds the importable ones with one `persist()`.
 - `js/exercise-form.js`: the create/edit form `openForm(id | null)`, a modal `<dialog>` over the current view.
   - It closes on cancel, a click on the backdrop (only when the press also started on the backdrop, so a text selection dragged out of the card doesn't close it), Escape, or navigation (back button). All of these discard unsaved changes.
   - Every way of closing runs `cleanup()` through the dialog's `close` event.
@@ -186,6 +194,15 @@ Tagging scheme:
 - **Search-based filter editor in routine filter slots too**, not only in the library (the user asked for the library): the same ~30 tags would otherwise clutter the slot panel, and both edit the same kind of filter. The exercise form keeps visible chips grouped by dimension, since there every tag is a choice to make.
 - Suggestions: at most 14 (a whole dimension fits), with "n more · keep typing" beyond that. A tag added by search starts as "must have"; clicking it switches + → ~ → − and back to +; × removes it. In a slot panel, the filter's tags come first and the optional label after them, since the tags are what the slot needs.
 - The old route `#tags` falls back to the library.
+
+Exercise import:
+
+- **A file is the only input** (decided by the user): no text box to paste into, and the file must be plain valid JSON.
+- **Strict content**: the top level may be just the array, and `format` and `version` are optional. But a missing name or an invalid duration is an error (the exercise isn't imported), and unknown tags, invalid tempo values and unknown fields are warnings shown in the preview (the value is left out), so mistakes like a misnamed `focus` field are visible instead of silently lost.
+- **A missing duration is a warning, not an error**: the default of new exercises (5:00) is used, as the form prefills it.
+- **Duplicates by name** (ignoring case), against the library and earlier entries of the same input, are skipped unless "also import exercises whose name already exists" is ticked. Existing exercises are never changed (no update by name), since names aren't unique ids.
+- A number for `duration` means seconds and must be whole; a string is parsed like the duration fields of the app ("5" is 5 minutes).
+- After importing, the library shows "imported n exercises" until the next navigation.
 
 ## Open questions (flag to the user, don't invent)
 

@@ -7,6 +7,7 @@
 import {doc, persist, newId, now, attachmentName, isPdf, uploadPdf, deletePdf} from './storage.js';
 import {DEFAULT_DURATION_SEC} from './config.js';
 import {TAGS, DIMENSIONS, tagClass, tagById} from './tags.js';
+import {closeOnBackdrop} from './modal.js';
 import {esc} from './util.js';
 
 /** @typedef {import('./types.js').Exercise} Exercise */
@@ -56,14 +57,7 @@ function cleanup() {
 }
 
 dialog.addEventListener('close', cleanup);
-// A click on the backdrop lands on the <dialog> itself (the form fills it). Requiring the press to
-// start there too keeps a text selection dragged out of the form from closing it.
-let pressedBackdrop = false;
-dialog.addEventListener('pointerdown', e => pressedBackdrop = e.target === dialog);
-dialog.addEventListener('click', e => {
-	if (pressedBackdrop && e.target === dialog) dialog.close();
-});
-addEventListener('hashchange', () => {if (dialog.open) dialog.close();});
+closeOnBackdrop(dialog);
 
 function showErrors(errors) {
 	$('fErrors').innerHTML = errors.map(e => `<li>${esc(e)}</li>`).join('');

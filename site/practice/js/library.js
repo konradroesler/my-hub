@@ -1,8 +1,10 @@
-// Exercise library list (SPEC §5.1): search, tag filter, archived toggle; deleting unused PDFs.
+// Exercise library list (SPEC §5.1): search, tag filter, archived toggle; import (SPEC §12);
+// deleting unused PDFs.
 import {doc, unusedPdfs, deletePdf} from './storage.js';
 import {tagChips} from './tags.js';
 import {emptyFilter, matchesFilter, isEmptyFilter, filterEditor, bindFilterEditor} from './filter.js';
 import {openForm} from './exercise-form.js';
+import {openImport} from './import.js';
 import {esc, fmtDuration, byName, plural} from './util.js';
 
 // UI state only; not persisted.
@@ -55,6 +57,11 @@ $('libFilterClear').addEventListener('click', () => {
 	renderLibrary();
 });
 $('libNew').addEventListener('click', () => openForm(null));
+$('libImport').addEventListener('click', () => openImport(count => {
+	renderLibrary();
+	Object.assign($('libMsg'), {textContent: `imported ${plural(count, 'exercise')}`, hidden: false});
+}));
+addEventListener('hashchange', () => $('libMsg').hidden = true);
 
 // Unused PDFs (SPEC §3.4): files no exercise refers to, e.g. after a save failed. Deleted only on
 // request, since an exercise form open in another tab has uploads that aren't saved yet.

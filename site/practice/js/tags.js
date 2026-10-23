@@ -26,6 +26,18 @@ export const sortTags = ids => TAGS.filter(t => ids.includes(t.id));
 export const tagChips = tagIds => sortTags(tagIds)
 	.map(t => `<span class="tag ${tagClass(t)}" title="${dimensionOf(t).name}">${esc(t.name)}</span>`).join('');
 
+/**
+ * The tag a string names, ignoring case and surrounding spaces: its value ("flute"), its id
+ * ("instrument:flute") or "<dimension>: <value>" ("instrument: flute"). Values are unique across
+ * the scheme. Undefined if there's no such tag.
+ */
+export function findTag(text) {
+	const s = text.trim().toLowerCase();
+	const [, dim, value] = s.match(/^([^:]+):\s*(.+)$/) ?? [];
+	return byId.get(s) ?? TAGS.find(t => t.name === s)
+		?? (dim && TAGS.find(t => t.name === value.trim() && [t.dimension, dimensionOf(t).name].includes(dim.trim())));
+}
+
 /** Tags whose name or dimension name contains every word of `query` ("level" finds all levels). */
 export function searchTags(query) {
 	const words = query.toLowerCase().split(/\s+/).filter(Boolean);

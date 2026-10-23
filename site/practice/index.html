@@ -46,8 +46,12 @@
 			<div class="card">
 				<div class="titlerow">
 					<div class="group">exercises <span class="count" id="libCount"></span></div>
-					<button class="pill lav" id="libNew">+ new exercise</button>
+					<span class="controls">
+						<button class="pill" id="libImport">import</button>
+						<button class="pill lav" id="libNew">+ new exercise</button>
+					</span>
 				</div>
+				<p class="hint" id="libMsg" aria-live="polite" hidden></p>
 				<div id="libList"></div>
 			</div>
 			<p class="hint footer"><button type="button" class="chip" id="libCleanup">delete unused PDFs…</button> <span id="libCleanupMsg" aria-live="polite"></span></p>
@@ -222,6 +226,26 @@
 				<button type="button" class="pill rose" id="lDelete">delete</button>
 				<button type="button" class="pill" id="lCancel">cancel</button>
 				<button type="submit" class="pill lav">save</button>
+			</div>
+		</form>
+	</dialog>
+
+	<!-- exercise import: modal over the current page (import.js) -->
+	<dialog class="modal" id="importDialog" aria-labelledby="iTitle">
+		<form class="card" id="impForm" novalidate>
+			<div class="group" id="iTitle">import exercises</div>
+			<p class="hint">Choose a .json file with exercises. You'll see what it contains before anything is saved.</p>
+			<div class="filepick">
+				<label class="chip filebtn sky">choose a .json file<input type="file" id="impFile" accept=".json,application/json" hidden></label>
+				<span class="hint" id="impFileName"></span>
+			</div>
+			<p class="error" id="impError" hidden></p>
+			<p class="summary" id="impSummary"></p>
+			<label class="check" id="impDupRow" hidden><input type="checkbox" id="impDuplicates"> also import exercises whose name already exists</label>
+			<div id="impPreview"></div>
+			<div class="controls">
+				<button type="button" class="pill" id="impCancel">cancel</button>
+				<button type="submit" class="pill lav" id="impGo" disabled>import</button>
 			</div>
 		</form>
 	</dialog>

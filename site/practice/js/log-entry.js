@@ -4,6 +4,7 @@
 import {doc, persist} from './storage.js';
 import {exerciseById} from './session.js';
 import {DELETED_EXERCISE} from './config.js';
+import {closeOnBackdrop} from './modal.js';
 import {esc, fmtDuration, parseDuration, fmtDateTime} from './util.js';
 
 /** @typedef {import('./types.js').LogEntry} LogEntry */
@@ -26,13 +27,7 @@ export function openEntry(entry, onChange) {
 }
 
 dialog.addEventListener('close', () => E = null);
-// As in the exercise form: only a press that also started on the backdrop closes the dialog.
-let pressedBackdrop = false;
-dialog.addEventListener('pointerdown', e => pressedBackdrop = e.target === dialog);
-dialog.addEventListener('click', e => {
-	if (pressedBackdrop && e.target === dialog) dialog.close();
-});
-addEventListener('hashchange', () => {if (dialog.open) dialog.close();});
+closeOnBackdrop(dialog);
 
 function showErrors(errors) {
 	$('lErrors').innerHTML = errors.map(e => `<li>${esc(e)}</li>`).join('');
