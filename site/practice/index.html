@@ -51,6 +51,7 @@
 				</div>
 				<div id="libList"></div>
 			</div>
+			<p class="hint footer"><button type="button" class="chip" id="libCleanup">delete unused PDFs…</button> <span id="libCleanupMsg" aria-live="polite"></span></p>
 		</section>
 
 		<!-- exercise detail -->
@@ -71,7 +72,10 @@
 			<div class="card">
 				<div class="titlerow">
 					<div class="group">routines <span class="count" id="routineCount"></span></div>
-					<button class="pill lav" id="routineNew">+ new routine</button>
+					<span class="controls">
+						<button class="pill" id="adhocNew">build a session</button>
+						<button class="pill lav" id="routineNew">+ new routine</button>
+					</span>
 				</div>
 				<div id="routineList"></div>
 			</div>
@@ -92,6 +96,9 @@
 				<input type="search" id="rtSearch" placeholder="name, description, focus…" aria-label="Search exercises to add">
 				<p class="hint" id="rtAdded" aria-live="polite"></p>
 				<div class="picklist" id="rtPick"></div>
+				<div class="group sub">add a tag filter slot</div>
+				<p class="hint">a random exercise with the chosen tags, picked anew whenever a session is generated</p>
+				<div id="rtFilterNew"></div>
 			</div>
 		</section>
 

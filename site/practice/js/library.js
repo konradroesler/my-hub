@@ -1,5 +1,5 @@
-// Exercise library list (SPEC §5.1): search, tag filter, archived toggle.
-import {doc} from './storage.js';
+// Exercise library list (SPEC §5.1): search, tag filter, archived toggle; deleting unused PDFs.
+import {doc, unusedPdfs, deletePdf} from './storage.js';
 import {tagChips} from './tags.js';
 import {emptyFilter, matchesFilter, isEmptyFilter, pruneFilter, filterChips, cycleTag} from './filter.js';
 import {openForm} from './exercise-form.js';
@@ -54,3 +54,17 @@ $('libFilterClear').addEventListener('click', () => {
 	renderLibrary();
 });
 $('libNew').addEventListener('click', () => openForm(null));
+
+// Unused PDFs (SPEC §3.4): files no exercise refers to, e.g. after a save failed. Deleted only on
+// request, since an exercise form open in another tab has uploads that aren't saved yet.
+$('libCleanup').addEventListener('click', async () => {
+	const say = text => $('libCleanupMsg').textContent = text;
+	let names;
+	try {names = await unusedPdfs();}
+	catch {return say("couldn't reach the hub");}
+	if (!names.length) return say('no unused PDFs');
+	if (!confirm(`Delete ${plural(names.length, 'PDF')} that no exercise uses?\n\nIf an exercise form is open in another tab, save or close it first: its new PDFs count as unused until then.`)) return say('');
+	let failed = 0;
+	for (const name of names) await deletePdf(name).catch(() => failed++);
+	say(failed ? `deleted ${names.length - failed}, ${failed} couldn't be deleted` : `deleted ${plural(names.length, 'unused PDF')}`);
+});

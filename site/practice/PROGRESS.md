@@ -10,7 +10,9 @@ Status of the work on [SPEC.md](SPEC.md), which is the source of truth. Update t
 | 2 | Tags and exercise CRUD: library list, detail view, form, PDF attachments | **done** ("Practise this now" was added in step 3) |
 | 3 | Routines with fixed slots only, plus the player | **done** |
 | 4 | Practice log, writes from the player, history views | **done** (the player's log writes were done in step 3) |
-| 5 | Filter slots, session generation, review step (re-roll/swap), ad-hoc sessions (§6.3) | next. Fixed-slot generation, a read-only review and single-exercise ad-hoc sessions exist |
+| 5 | Filter slots, session generation, review step (re-roll/swap), ad-hoc sessions (§6.3) | **done** |
+
+All steps of SPEC §9 are implemented. There are no open questions.
 
 ### Done in step 3
 
@@ -27,12 +29,14 @@ Status of the work on [SPEC.md](SPEC.md), which is the source of truth. Update t
 - `fmtDuration` shows hours from 1 h on ("1:05:30"), and `parseDuration` accepts `h:mm:ss`.
 - Tested against a throwaway server: editing (including validation), deleting a deleted exercise's entry, sums per period checked by hand (an exercise with two skill tags counts towards both), custom dates including a reversed range, "show all" in neglected (archived left out, never practised first), editing from the exercise page without losing the scroll position, the summary's notes button; light and dark theme; 375px width without horizontal scroll.
 
-### To do in step 5
+### Done in step 5
 
-- Filter slots in the routine editor (reuse `filter.js`; a slot filter needs at least one allOf/anyOf tag), candidate counts and warnings, "fix slot", the ≈ estimate for filter slots (SPEC §6.1). `routineDuration()` and `slotProblem()` in `session.js` treat filter slots as unplayable until then.
-- Filter-slot resolution in `generateSession()` (SPEC §6.2 steps 2–4). It currently resolves fixed slots only.
-- Make the review (`review.js`) editable: re-roll, swap, durations, remove (SPEC §6.2). Once it is random, the generated session must be kept while the review is open (now it's regenerated on every render, which is fine only because fixed slots are deterministic).
-- The ad-hoc session builder (SPEC §6.3): pick exercises without a routine, optionally save them as a routine of fixed slots. `adHocSession(exercises)` in `session.js` already builds the session from any list; it can share the exercise picking with "swap" in the review. (Added to step 5 by the user.)
+- Filter slots in the routine editor (SPEC §6.1): add with "+ add a tag filter slot" (the tag chip editor from `filter.js`, an optional label, at least one + or ~ tag), edit, fix to one of the candidates, reorder, remove, duration override. Each shows its candidate count, with a warning when there are none ("no matching exercises · skipped") or fewer than identical filter slots in the routine ("1 candidate for 2 identical slots"). The total is approximate (≈) when a filter slot has no override.
+- Session generation (SPEC §6.2): fixed slots first, then filter slots in routine order, picked uniformly at random from unused candidates, else from all candidates except the neighbouring items, else unresolved.
+- Review (SPEC §6.2): re-roll filter-derived items (disabled when there's no other choice), swap any item (also an unresolved one) for any exercise, edit planned durations, remove items, "generate again". Unresolved items are flagged and skipped.
+- Ad-hoc sessions (SPEC §6.3): "build a session" on the routine list opens the builder: add, reorder, swap, durations, remove, "save as routine" (fixed slots), start.
+- Unused PDFs (SPEC §3.4, the last open question, decided by the user): "delete unused PDFs…" under the library list.
+- Tested against a throwaway server: the editor (invalid filter, labels, identical-filter warning, fix, edit), 700 generated sessions (no exercise twice in a row; filter slots prefer unused candidates), re-roll never repeating the current choice and keeping an edited duration, swap with search, an unresolved slot whose only candidate is its neighbour (flagged, then swapped), the ad-hoc builder (kept across navigation, saved as a routine with the edited duration as override, started with its name), starting a routine while a session is in progress, the cleanup (deletes only unreferenced `practice-…` files, not other applets' files or used PDFs), the tag deletion block for filters; light and dark theme; 375px width without horizontal scroll.
 
 ## Files
 
@@ -47,35 +51,39 @@ practice/
 
 All modules are native ES modules in `js/`. They import each other with `./name.js` and share one level, so keep new modules there and don't nest folders. Most render with HTML template strings (escape with `esc()`) plus event delegation on static containers in `index.html`.
 
-- `index.html`: page shell. Tab nav, the "session in progress" banner (`#sessionBanner`), then one `<section class="view" id="view-<name>">` per view: `library`, `exercise` (detail), `routines`, `routine` (editor), `review` (session preview), `play` (player and summary), `history`, `tags`. The two modal dialogs sit outside `<main>`: the exercise form `<dialog id="exDialog">` and the log entry editor `<dialog id="logDialog">`.
+- `index.html`: page shell. Tab nav, the "session in progress" banner (`#sessionBanner`), then one `<section class="view" id="view-<name>">` per view: `library`, `exercise` (detail), `routines`, `routine` (editor), `review` (session review and ad-hoc builder), `play` (player and summary), `history`, `tags`. The two modal dialogs sit outside `<main>`: the exercise form `<dialog id="exDialog">` and the log entry editor `<dialog id="logDialog">`.
 - Each view's cards are labelled with what they contain:
-  - library: a "search" card (search, tag filter, archived toggle), then an "exercises <count>" card with the list and the "+ new exercise" button
-  - routines: a "routines <count>" card with the list and the "+ new routine" button
-  - routine: a card with name, description and actions, then an "exercises <count>" card with the slots, the total and "add an exercise"
+  - library: a "search" card (search, tag filter, archived toggle), then an "exercises <count>" card with the list and the "+ new exercise" button, then the "delete unused PDFs…" button
+  - routines: a "routines <count>" card with the list and the "build a session" and "+ new routine" buttons
+  - routine: a card with name, description and actions, then an "exercises <count>" card with the slots, the total, "add an exercise" and "add a tag filter slot"
   - tags: a "new tag" card, then a "tags <count>" card
   - history: "sessions <count>", then "time per skill" (with the period switch), then "neglected"
-- `js/script.js`: router. The URL hash picks the route: `#library`, `#exercise/<id>`, `#routines`, `#routine/<id>`, `#review/<routine-id>`, `#play/<session-id>`, `#history`, `#tags`. Each route names a view, the tab to highlight and a render function. A render function may return a `leave()` handler, which runs before the next route renders (used to revoke PDF object URLs and to pause the player). After each render the banner is updated. Views with an id in the route scroll to the top on every render. To add a view, add a section and a `ROUTES` entry. To re-render the current view in place, dispatch a `hashchange` event.
+- `js/script.js`: router. The URL hash picks the route: `#library`, `#exercise/<id>`, `#routines`, `#routine/<id>`, `#review/<routine-id>`, `#adhoc`, `#play/<session-id>`, `#history`, `#tags`. Each route names a view, the tab to highlight and a render function. A render function may return a `leave()` handler, which runs before the next route renders (used to revoke PDF object URLs and to pause the player). After each render the banner is updated. Views with an id in the route scroll to the top on every render. To add a view, add a section and a `ROUTES` entry. To re-render the current view in place, dispatch a `hashchange` event.
 - `js/config.js`: constants. `STORE_KEY`, `SCHEMA_VERSION`, `ATTACHMENT_NAME`, `PDF_TYPE`; `TAG_COLORS` (tint names); `DEFAULT_DURATION_SEC` (5 min, prefilled in the new-exercise form); `DELETED_EXERCISE` (placeholder text); `CHECKPOINT_SEC` (15 s, how often a running session is saved).
 - `js/types.js`: JSDoc typedefs for SPEC §4. Import with `/** @typedef {import('./types.js').Exercise} Exercise */`.
 - `js/storage.js`: the only persistence layer (top-level `await`).
   - `doc` and `persist()`. `await persist()` resolves to `true` once written and `false` if not.
   - `newId()`, `now(ms?)` (ISO timestamp of now, or of a `Date.now()` value), `emptyDocument()`.
   - `attachmentName()`, `isPdf()`, `uploadPdf()`, `pdfUrl()` (object URL), `deletePdf()` (a 404 counts as success).
+  - `unusedPdfs()`: `practice-…` files that no exercise refers to, neither in `data.json` as it is now on the hub nor in `doc`.
   - Failed attachment calls show "hub offline". Only a successful `persist()` hides the notice again.
 - `js/util.js`: `esc`, `fmtDuration` (330 → "5:30", 3930 → "1:05:30"), `parseDuration` ("5:30" → 330, "5" → 300, "1:05:30" → 3930, "" → null, else NaN), `fmtDate`, `fmtDateTime`, `fmtDayTime` ("Fri 14:57"), `startOfDay`, `daysBetween` (calendar days, local time), `byName`, `plural`, `list`.
 - `js/tags.js`: `tagById`, `tagByName` (case-insensitive), `sortedTags` (skill tags first), `tagClass`, `tagChips`, and `createTag` (validates; not persisted). Also the tag management view `renderTags()`: create, rename, cycle colour, change kind, delete, with usage counts per tag (exercises and routines). Errors from adding a tag show in the "new tag" card; errors from renaming or deleting show in the list card.
-- `js/filter.js`: TagFilter logic. `matchesFilter` (allOf/anyOf/noneOf), `emptyFilter`, `isEmptyFilter`, `pruneFilter`, and a chip editor (`filterChips`, `cycleTag`): each click cycles a tag through off → must have → any of → must not have. **Reuse it for routine filter slots in step 5.** Remember that a slot filter needs at least one allOf/anyOf tag; the library filter has no such rule.
+- `js/filter.js`: TagFilter logic. `matchesFilter` (allOf/anyOf/noneOf), `emptyFilter`, `isEmptyFilter`, `isValidSlotFilter` (a routine slot's filter needs at least one allOf/anyOf tag; the library filter has no such rule), `pruneFilter`, a chip editor (`filterChips`, `cycleTag`: each click cycles a tag through off → must have → any of → must not have), and read-only chips of a filter's tags (`filterSummary`, e.g. "+tone −book 1"). Used by the library filter and by routine filter slots.
 - `js/library.js`: list view `renderLibrary()`. Free-text search (`matchesSearch`: every word must appear in the name, description or a focus point; also used by the routine editor), the tag filter, a show-archived toggle; rows show tags, duration and a PDF count. Filter state is in memory only.
 - `js/exercise.js`: detail view `renderExercise(id)`. It shows description, then focus points, then duration and tempo, the embedded PDFs, and the history. Also "practise this now", archive/unarchive and the deletion rules (SPEC §5.3).
 - `js/pdfs.js`: `showPdfs(el, attachments)` fills `el` with embedded PDF viewers and returns a function that revokes their object URLs. Used by the exercise detail and the player.
 - `js/session.js`: the session model, no UI.
   - Lookups `exerciseById`, `routineById`, `sessionById`, and `activeSession()` (the one `in_progress` session, if any).
-  - Slots: `slotExercise(slot)` (the exercise if playable: exists and not archived), `slotProblem(slot)` (why not, e.g. "archived"), `slotDuration(slot)`, `routineDuration(routine)` (playable slots only).
-  - Sessions: `generateSession(routine)` and `adHocSession(exercises)` build a `planned` session that is not stored yet. `playable(session)` (all items but unresolved ones), `itemName(item)` (with the deleted placeholder).
+  - Slots: `slotExercise(slot)` (a fixed slot's exercise if playable: exists and not archived), `candidates(filter)` (non-archived matches), `slotProblem(slot)` (why it can't be played, e.g. "archived", "no matching exercises"), `identicalFilters(routine, slot)`, `slotEstimate(slot)` (`{sec, approx}`; a filter slot without override uses its candidates' mean default), `routineDuration(routine)` (playable slots only) and `fmtEstimate` ("≈25:55").
+  - Generation: `generateSession(routine)` builds a `planned` session (not stored yet) by SPEC §6.2. `choicesAt(session, i, filter, exclude)` is the rule for what a filter item may get; `assign(session, i, exercise | null, slot)` sets an item and its planned duration; `reroll(session, i, slot)`.
+  - Ad hoc: `adHocSession(exercises)`, `addExercise(session, exercise)`, `nameAdHoc(session)` ("<exercise> · <date>" for one exercise, else "ad-hoc session · <date>").
+  - `playable(session)` (all items but unresolved ones), `itemName(item)` (with the deleted placeholder).
   - `endItem(session, item, status, startedAt)` marks an item done/incomplete and writes its log entry if `actualDurationSec > 0`. `stopSession(session)` makes the active item incomplete and the session `stopped`. Neither persists; the caller does.
-- `js/routines.js`: routine list `renderRoutines()`; "▶ start" opens the preview.
-- `js/routine.js`: routine editor `renderRoutine(id)` and `newRoutine()`. Edits save immediately (no save button), like the tag view: name and description on `change`, slot durations on `change`, reorder (↑/↓), remove and add on click. Adding picks from non-archived exercises with the library search.
-- `js/review.js`: session preview `renderReview(routineId)`. Generates the session, lists its items with unresolved ones flagged, and starts it. Read-only for now.
+- `js/picker.js`: `pickList(query, among?, mark?)`, the searchable exercise list (buttons with `data-pick`) used to add exercises, fix a slot and swap. Never offers archived exercises.
+- `js/routines.js`: routine list `renderRoutines()`; "▶ start" opens the review, "build a session" the ad-hoc builder.
+- `js/routine.js`: routine editor `renderRoutine(id)` and `newRoutine()`. Edits save immediately (no save button), like the tag view: name and description on `change`, slot durations on `change`, reorder (↑/↓), remove and add on click. Filter slots are edited in an inline panel (`panel`: the filter editor for a new or existing slot, or the candidate list to fix a slot); the panel works on a copy and saves on "add slot"/"apply". Any other slot change closes it.
+- `js/review.js`: `renderReview(routineId)` generates a session and shows it for review; `renderAdHoc()` is the builder. Both edit the in-memory `planned` session; `edited` holds the items whose duration was changed by hand, which re-roll and swap keep. The routine's session is discarded when the view is left; the ad-hoc draft (`adhoc`) stays until it's started (exercises deleted or archived meanwhile are dropped from it).
 - `js/player.js`: the player.
   - `startSession(session)` stores a planned session as `in_progress` (asking first, then stopping any other session in progress) and opens `#play/<id>` running. `renderPlayer(id)` shows an in-progress session (paused unless it was just started or resumed from the banner) or the summary of a finished one. `renderBanner(view)` is the "in progress" card with resume and stop.
   - State `P`: the current item's time is `elapsedMs` plus the time since `since` while running. `tick()` (every 250 ms) ends items whose time is up and carries any time past the end into the next item, so a throttled background tab doesn't lose time.
@@ -127,8 +135,8 @@ The applet is listed in the hub launcher (`../index.html`, tint `rose`).
 Step 3:
 
 - **Log entries are written by the player already** (SPEC §4.6, §7.5), although §9 lists "writes from the player" under step 4. Otherwise sessions practised now, while the app is already usable, would have no log once step 4 exists.
-- **Planned sessions are not stored.** The preview generates the session in memory; it is stored (as `in_progress`) only when started, which is the first save point in SPEC §7.5. Leaving the preview leaves nothing behind.
-- **Step 3's review is read-only**: it shows the generated session with unresolved slots flagged ("archived · skipped", "exercise not found · skipped") and starts it. Editing it is step 5.
+- **Planned sessions are not stored.** The review generates the session in memory; it is stored (as `in_progress`) only when started, which is the first save point in SPEC §7.5. Leaving the review leaves nothing behind (the ad-hoc builder's draft is kept in memory while the page stays open).
+- Unresolved slots are flagged in the review ("archived · skipped", "exercise not found · skipped", "no matching exercises · skipped", "no other candidate · skipped").
 - **Unresolved items stay in the stored session** with status `unresolved` and are skipped by the player. Progress ("2 / 3"), the remaining time, and the summary count only the played items.
 - **One session in progress at a time.** Starting another asks, then stops the old one (its active item becomes incomplete, with a log entry if it has time).
 - **Reload and leaving the player.** A session opened by reload or by navigating to it again opens paused; leaving the player view pauses it. The "in progress" banner above every other view offers resume and stop. The tabs are hidden while the player shows a session in progress, so pause and stop are the only controls (SPEC §7); the back button still works and pauses.
@@ -152,9 +160,20 @@ Step 4:
 - The log entry editor takes the duration as one `m:ss` (or `h:mm:ss`) field like the routine slots, not the exercise form's minutes and seconds fields. BPM reached doesn't change the exercise's `currentBpm`, which stays manual (SPEC §4.3).
 - The summary's "add notes / bpm" button only appears if the session has log entries.
 
+Step 5:
+
+- **Uniform random pick** (decided by the user): the practice log isn't used for generation. SPEC §6.2 was changed accordingly ("The input is a Routine").
+- **The relaxed rule excludes both neighbours**, not only the item before (SPEC §6.2 changed). Otherwise a re-roll in the middle, or a filter slot followed by a fixed slot, could put the same exercise twice in a row, which the rule is clearly meant to prevent.
+- **Unused PDFs are deleted only by hand** (decided by the user, SPEC §3.4 changed): "delete unused PDFs…" in the library, with a confirmation that says to save or close any exercise form open in another tab first. Files of other applets are never touched.
+- "Identical filters" means the same tags in each of allOf/anyOf/noneOf, in any order; labels don't matter. The candidate-count warning compares the candidates with the number of such slots in the routine.
+- Fix slot keeps the slot's id and duration override and drops its filter and label.
+- Filter slot labels are optional; without one the slot shows as "random exercise". In the review, a filter-derived item shows the exercise with the slot's label (or "from") and filter chips below it.
+- Review: swap offers any non-archived exercise, not just the filter's candidates (SPEC: "a specific exercise"), and also fills unresolved items. Re-roll and swap reset the planned duration to the slot's rule unless it was edited in the review. An empty duration resets it too. "↻ generate again" regenerates everything and drops the changes. Items keep the slot order; reordering is only offered in the ad-hoc builder.
+- Ad-hoc builder: reached from "build a session" on the routine list (`#adhoc`). Adding is only possible here, not in a routine's review (SPEC §6.2 lists only re-roll, swap, durations and remove). "Save as routine" asks for a name (`prompt()`), makes fixed slots in the session's order (a duration that differs from the exercise's default becomes an override) and leaves the draft as it is, still ad hoc (`routineId` stays null when started).
+
 ## Open questions (flag to the user, don't invent)
 
-- If saving `data.json` fails after PDFs were removed in the form, the files are kept, as they should be. A later successful save then orphans them, which SPEC §3.4 tolerates. Nothing cleans up orphaned files yet.
+None. (The last one, cleaning up orphaned PDFs, was decided in step 5: a manual cleanup, see Decisions.)
 
 ## Testing without touching real data
 

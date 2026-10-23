@@ -686,6 +686,15 @@ body.playing .tabs {
 }
 
 /* --- routines ------------------------------------------------------------- */
+.titlerow .controls {
+	justify-content: flex-end;
+}
+
+.footer {
+	text-align: center;
+	margin: -4px 0 18px;
+}
+
 .rtrow {
 	display: grid;
 	grid-template-columns: 1fr auto;
@@ -817,6 +826,76 @@ input.slotdur[type=text] {
 .slotbtns .icon:disabled {
 	opacity: .3;
 	background: transparent;
+}
+
+/* filter slots: label, then the filter's tags; review items show where they came from */
+.slotlabel {
+	font-style: italic;
+}
+
+.inline-tags {
+	display: inline-flex;
+	vertical-align: middle;
+	gap: 4px;
+}
+
+.inline-tags .tag {
+	font-size: .72rem;
+	padding: 1px 8px;
+}
+
+.slotname .badge {
+	margin-left: 2px;
+}
+
+.from {
+	display: block;
+	font-size: .82rem;
+	margin-top: 2px;
+}
+
+span.slotdur {
+	width: 72px;
+	text-align: center;
+}
+
+.slotctl .chip:disabled {
+	opacity: .45;
+	cursor: default;
+	background: var(--bg);
+}
+
+/* inline panel under a slot or item: filter editor, fix slot, swap */
+.slotpanel {
+	margin: 0 0 10px;
+	padding: 14px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background: var(--bg);
+}
+
+.slotpanel > * + * {
+	margin-top: 10px;
+}
+
+.slotpanel input[type=text],
+.slotpanel input[type=search] {
+	width: 100%;
+	margin-bottom: 0;
+}
+
+.slotpanel .picklist {
+	background: var(--card);
+}
+
+.slotpanel .hint,
+.slotpanel .error {
+	margin-bottom: 0;
+}
+
+.slotpanel .tags .hint {
+	flex-basis: 100%;
+	margin-top: 2px;
 }
 
 #rtDurHint {

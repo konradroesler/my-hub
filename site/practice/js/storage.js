@@ -1,5 +1,5 @@
 // The app's only way to persist anything: a thin wrapper over the hub helpers in base.js
-// (store, saveAttachment, loadAttachment, deleteAttachment, hubOffline).
+// (store, load, saveAttachment, loadAttachment, deleteAttachment, listAttachments, hubOffline).
 // See SPEC §3. Never call fetch on /api/* directly and never keep app data in localStorage.
 import {STORE_KEY, SCHEMA_VERSION, ATTACHMENT_NAME, PDF_TYPE} from './config.js';
 
@@ -55,4 +55,14 @@ export async function deletePdf(name) {
 		try {await deleteAttachment(name);}
 		catch (e) {if (e.status !== 404) throw e;}
 	});
+}
+
+/**
+ * This app's attachment files that no exercise refers to, neither in data.json as it is now on the
+ * hub nor in this page's `doc`. SPEC §3.4 tolerates them; they're deleted only by hand.
+ */
+export async function unusedPdfs() {
+	const [data, names] = await hub(() => Promise.all([load(), listAttachments()]));
+	const used = new Set([...(data[STORE_KEY]?.exercises ?? []), ...doc.exercises].flatMap(ex => ex.attachments.map(a => a.fileName)));
+	return names.filter(name => ATTACHMENT_NAME.test(name) && !used.has(name));
 }

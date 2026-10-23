@@ -108,6 +108,7 @@ Data and files are written separately, so the order matters. The rule is that `d
 - **Adding attachments:** upload the files first, then save `data.json`.
 - **Removing attachments** (including hard-deleting an exercise): save `data.json` first, then delete the files. A `404` from the delete (file already gone) MUST be treated as success.
 - **Cancelling** an edit form after uploading files: delete those just-uploaded files on a best-effort basis (ignore errors).
+- **Cleanup.** Orphaned files are never deleted automatically, because an edit form open in another tab may hold uploads that aren't saved yet. A manual action in the library lists the `practice-…` files that no exercise references (in `data.json` on the hub or in the open page), asks for confirmation, and deletes them.
 
 ---
 
@@ -324,16 +325,16 @@ A log entry MUST be written whenever an item ends with `actualDurationSec > 0`, 
 
 ### 6.2 Generating a session from a routine
 
-The input is a Routine plus the practice log. The output is a Session with status `planned`.
+The input is a Routine. The output is a Session with status `planned`.
 
 1. **Resolve fixed slots first, in order.**
    - If the exercise exists and is not archived, create an item with it.
    - Otherwise, create an item with `exerciseId: null` and `status: "unresolved"`.
 2. **Resolve filter slots, in routine order.**
    - Candidates are non-archived exercises that match the filter **and** are not already used in this session. "Already used" includes the fixed slots from step 1.
-   - If no candidates remain, relax the rule: allow exercises already in the session, but still never the item directly before this one.
+   - If no candidates remain, relax the rule: allow exercises already in the session, but still never the items directly before or after this one, so that the same exercise never comes twice in a row.
    - If there are still no candidates, create an `unresolved` item.
-   - Otherwise, pick at random.
+   - Otherwise, pick at random, with every candidate equally likely.
 3. **Planned duration.** `plannedDurationSec = slot.durationSec ?? exercise.defaultDurationSec`.
 4. **Ordering.** Items keep the routine's slot order. Resolution order only affects which exercises get chosen.
 

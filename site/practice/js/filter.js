@@ -36,6 +36,17 @@ export function cycleTag(f, id) {
 	if (next) f[next].push(id);
 }
 
+/** Read-only chips of the tags a filter uses, skill tags first, e.g. "+tone ~ear −book 1". @param {TagFilter} f */
+export function filterSummary(f) {
+	return sortedTags().filter(t => stateOf(f, t.id)).map(t => {
+		const s = stateOf(f, t.id);
+		return `<span class="tag fchip ${tagClass(t)}" data-state="${s}" title="${TITLE[s]}"><b>${MARK[s]}</b>${esc(t.name)}</span>`;
+	}).join('');
+}
+
+/** A routine slot's filter needs at least one "must have" or "any of" tag (SPEC §4.4). @param {TagFilter} f */
+export const isValidSlotFilter = f => f.allOf.length > 0 || f.anyOf.length > 0;
+
 /** HTML for the chips; handle clicks on [data-filter-tag] with cycleTag. @param {TagFilter} f */
 export function filterChips(f) {
 	const tags = sortedTags();

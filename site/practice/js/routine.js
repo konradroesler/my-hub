@@ -1,17 +1,24 @@
-// Routine editor (SPEC §6.1), fixed slots only until step 5: name, description, the ordered slots
-// with optional duration overrides, the total, and adding exercises. Every change is saved at once.
-// Also start (via the session preview), duplicate and delete.
+// Routine editor (SPEC §6.1): name, description, and the ordered slots, each either a fixed
+// exercise or a tag filter, with an optional duration override; the estimated total; adding
+// exercises and filter slots; editing a filter slot and fixing it to one of its candidates.
+// Every change is saved at once. Also start (via the session review), duplicate and delete.
 import {doc, persist, newId, now} from './storage.js';
-import {exerciseById, routineById, slotProblem, routineDuration} from './session.js';
-import {matchesSearch} from './library.js';
-import {tagChips} from './tags.js';
-import {esc, fmtDuration, fmtDate, parseDuration, byName} from './util.js';
+import {exerciseById, routineById, slotProblem, slotEstimate, routineDuration, fmtEstimate, candidates, identicalFilters} from './session.js';
+import {emptyFilter, filterChips, filterSummary, cycleTag, isValidSlotFilter} from './filter.js';
+import {pickList} from './picker.js';
+import {esc, fmtDuration, fmtDate, parseDuration, plural} from './util.js';
 
 /** @typedef {import('./types.js').Routine} Routine */
+
+/** @typedef {import('./types.js').Slot} Slot */
 
 /** @type {Routine | null} */
 let current = null;
 let focusName = false;
+// The open slot panel: editing the tags and label of a filter slot (slotId null: a new one), or
+// fixing a filter slot to one of its candidates. One at a time; closed by any other slot change.
+/** @type {{mode: 'filter', slotId: string | null, filter: import('./types.js').TagFilter, label: string, error: string} | {mode: 'fix', slotId: string} | null} */
+let panel = null;
 
 /** Creates an empty routine and opens it with its name selected for typing. */
 export function newRoutine() {
@@ -41,6 +48,7 @@ export function renderRoutine(id) {
 			<button class="pill rose" data-act="delete">delete</button>
 		</div>`;
 	stamp();
+	panel = null;
 	$('rtSearch').value = '';
 	$('rtAdded').textContent = '';
 	showError('');
@@ -103,35 +111,82 @@ $('rtDetail').addEventListener('click', e => {
 // --- slots ------------------------------------------------------------------
 // The total counts the slots that will be played; the others are flagged and skipped (SPEC §6.2).
 function renderTotal() {
-	const r = current;
+	const r = current, total = routineDuration(r);
 	$('rtCount').textContent = r.slots.length || '';
-	$('rtTotal').innerHTML = r.slots.length ? `total <b class="dur">${fmtDuration(routineDuration(r))}</b>` : '';
+	$('rtTotal').innerHTML = r.slots.length ? `total <b class="dur">${fmtEstimate(total)}</b>` : '';
+	$('rtTotal').title = total.approx ? 'filter slots without a duration count with the mean default duration of their candidates' : '';
 }
 
-function renderSlots() {
-	const r = current;
-	renderTotal();
-	$('rtSlots').innerHTML = r.slots.map((s, i) => {
-		const ex = s.kind === 'fixed' ? exerciseById(s.exerciseId) : null, problem = slotProblem(s);
-		return `
-		<div class="slotrow" data-slot="${i}">
+/** @param {Slot} s @param {number} i */
+function slotRow(s, i) {
+	const r = current, problem = slotProblem(s), est = slotEstimate(s);
+	const ex = s.kind === 'fixed' ? exerciseById(s.exerciseId) : null;
+	let name, info = '';
+	if (s.kind === 'fixed') {
+		name = ex ? `<a href="#exercise/${ex.id}">${esc(ex.name)}</a>` : `<span class="soft">${problem}</span>`;
+		if (problem) info = `<span class="badge warn">${ex ? problem + ' · ' : ''}skipped</span>`;
+	} else {
+		// Candidate count, with a warning if there are none, or fewer than identical filters in the routine (SPEC §6.1).
+		const n = candidates(s.filter).length, same = identicalFilters(r, s);
+		name = `<span class="slotlabel">${s.label ? esc(s.label) : 'random exercise'}</span> <span class="tags inline-tags">${filterSummary(s.filter)}</span>`;
+		info = !n ? '<span class="badge warn">no matching exercises · skipped</span>'
+			: n < same ? `<span class="badge warn">${plural(n, 'candidate')} for ${same} identical slots</span>`
+			: `<span class="badge">${plural(n, 'candidate')}</span>`;
+	}
+	const placeholder = s.kind === 'fixed' ? (ex ? fmtDuration(ex.defaultDurationSec) : 'm:ss') : est ? fmtEstimate({...est, approx: true}) : 'm:ss';
+	return `
+		<div class="slotrow${s.kind === 'filter' ? ' filter' : ''}" data-slot="${i}">
 			<span class="slotnum">${i + 1}</span>
-			<span class="slotname">
-				${ex ? `<a href="#exercise/${ex.id}">${esc(ex.name)}</a>` : `<span class="soft">${problem}</span>`}
-				${problem ? `<span class="badge warn">${ex ? problem + ' · ' : ''}skipped</span>` : ''}
-			</span>
+			<span class="slotname">${name} ${info}</span>
 			<span class="slotctl">
+				${s.kind === 'filter' ? `
+				<button type="button" class="chip" data-act="filter" aria-expanded="${panel?.slotId === s.id && panel.mode === 'filter'}">edit</button>
+				<button type="button" class="chip" data-act="fix" aria-expanded="${panel?.slotId === s.id && panel.mode === 'fix'}" ${candidates(s.filter).length ? '' : 'disabled'} title="Choose one of the candidates for this slot">fix</button>` : ''}
 				<input type="text" class="slotdur" data-act="dur" value="${s.durationSec == null ? '' : fmtDuration(s.durationSec)}"
-					placeholder="${ex ? fmtDuration(ex.defaultDurationSec) : 'm:ss'}" aria-label="Duration" title="duration (m:ss); empty: the exercise's default">
+					placeholder="${placeholder}" aria-label="Duration" title="duration (m:ss); empty: the exercise's default">
 				<span class="slotbtns">
 					<button class="icon" data-act="up" ${i ? '' : 'disabled'} title="Move up" aria-label="Move up">↑</button>
 					<button class="icon" data-act="down" ${i < r.slots.length - 1 ? '' : 'disabled'} title="Move down" aria-label="Move down">↓</button>
 					<button class="icon" data-act="remove" title="Remove" aria-label="Remove">×</button>
 				</span>
 			</span>
+		</div>
+		${panel?.slotId === s.id ? panelHtml() : ''}`;
+}
+
+// Filter editor (a new or existing slot), or the candidates to fix a slot to.
+function panelHtml() {
+	if (panel.mode === 'fix') {
+		const slot = current.slots.find(s => s.id === panel.slotId);
+		return `
+		<div class="slotpanel" data-panel-box>
+			<div class="group">fix this slot to</div>
+			<div class="picklist">${pickList('', candidates(slot.filter), '→')}</div>
+			<div class="controls"><button type="button" class="pill" data-panel="cancel">cancel</button></div>
 		</div>`;
-	}).join('') || '<p class="empty">no exercises yet · add some below</p>';
+	}
+	const n = candidates(panel.filter).length;
+	return `
+		<div class="slotpanel" data-panel-box>
+			<div class="group">${panel.slotId ? 'edit tag filter' : 'new tag filter slot'}</div>
+			<input type="text" data-panel="label" value="${esc(panel.label)}" placeholder="label (optional), e.g. Tone warm-up" aria-label="Slot label">
+			<div class="tags">${filterChips(panel.filter)}</div>
+			<p class="hint">${isValidSlotFilter(panel.filter) ? `${plural(n, 'matching exercise')} (not archived)` : 'choose at least one <b>+</b> or <b>~</b> tag'}</p>
+			${panel.error ? `<p class="error">${esc(panel.error)}</p>` : ''}
+			<div class="controls">
+				<button type="button" class="pill" data-panel="cancel">cancel</button>
+				<button type="button" class="pill lav" data-panel="apply">${panel.slotId ? 'apply' : 'add slot'}</button>
+			</div>
+		</div>`;
+}
+
+function renderSlots() {
+	const r = current;
+	renderTotal();
+	$('rtSlots').innerHTML = r.slots.map(slotRow).join('') || '<p class="empty">no exercises yet · add some below</p>';
 	$('rtDurHint').hidden = !r.slots.length;
+	const adding = panel?.mode === 'filter' && !panel.slotId;
+	$('rtFilterNew').innerHTML = adding ? panelHtml() : '<button type="button" class="chip" data-panel="new">+ add a tag filter slot</button>';
 }
 
 const slotIndex = el => +el.closest('[data-slot]').dataset.slot;
@@ -153,9 +208,15 @@ $('rtSlots').addEventListener('change', e => {
 });
 
 $('rtSlots').addEventListener('click', e => {
-	const b = e.target.closest('button[data-act]');
+	const b = e.target.closest('.slotrow button[data-act]');
 	if (!b) return;
-	const slots = current.slots, i = slotIndex(b), act = b.dataset.act;
+	const slots = current.slots, i = slotIndex(b), act = b.dataset.act, slot = slots[i];
+	if (act === 'filter' || act === 'fix') {
+		const open = panel?.slotId === slot.id && panel.mode === act;
+		panel = open ? null : act === 'fix' ? {mode: 'fix', slotId: slot.id} : {mode: 'filter', slotId: slot.id, filter: structuredClone(slot.filter), label: slot.label ?? '', error: ''};
+		showError('');
+		return renderSlots();
+	}
 	let focus = null;
 	if (act === 'remove') slots.splice(i, 1);
 	else {
@@ -163,33 +224,81 @@ $('rtSlots').addEventListener('click', e => {
 		[slots[i], slots[j]] = [slots[j], slots[i]];
 		focus = `[data-slot="${j}"] [data-act="${act}"]`;  // keep the focus on the moved slot
 	}
+	panel = null;
 	showError('');
 	touch();
 	renderSlots();
 	if (focus) $('rtSlots').querySelector(focus)?.focus();
 });
 
-// --- adding exercises -------------------------------------------------------
-// Archived exercises can't be added: they would never be played.
-function renderPick() {
-	const words = $('rtSearch').value.toLowerCase().split(/\s+/).filter(Boolean);
-	const active = doc.exercises.filter(ex => !ex.archived);
-	const shown = active.filter(ex => matchesSearch(ex, words)).sort(byName);
-	$('rtPick').innerHTML = shown.map(ex => `
-		<button type="button" class="pickrow" data-add="${ex.id}">
-			<span class="exname">+ ${esc(ex.name)}</span>
-			<span class="dur">${fmtDuration(ex.defaultDurationSec)}</span>
-			<span class="tags">${tagChips(ex.tagIds)}</span>
-		</button>`).join('')
-		|| `<p class="empty">${active.length ? 'no exercises match' : 'no exercises yet · <a href="#library">add some in the library</a>'}</p>`;
+// --- slot panel -------------------------------------------------------------
+$('rtSlotsCard').addEventListener('input', e => {
+	if (e.target.dataset.panel === 'label' && panel?.mode === 'filter') panel.label = e.target.value;
+});
+
+$('rtSlotsCard').addEventListener('click', e => {
+	if (!current) return;
+	if (e.target.closest('[data-panel="new"]')) {
+		panel = {mode: 'filter', slotId: null, filter: emptyFilter(), label: '', error: ''};
+		showError('');
+		renderSlots();
+		return $('rtFilterNew').querySelector('[data-panel="label"]').focus();
+	}
+	if (!e.target.closest('[data-panel-box]') || !panel) return;
+	const tag = e.target.closest('[data-filter-tag]')?.dataset.filterTag;
+	const pickId = e.target.closest('[data-pick]')?.dataset.pick;
+	const act = e.target.closest('[data-panel]')?.dataset.panel;
+	if (tag && panel.mode === 'filter') {
+		cycleTag(panel.filter, tag);
+		panel.error = '';
+		return renderSlots();
+	}
+	// Fix slot: the filter slot becomes a fixed slot with the chosen exercise (SPEC §6.1, §4.4).
+	if (pickId && panel.mode === 'fix') {
+		const i = current.slots.findIndex(s => s.id === panel.slotId);
+		const {id, durationSec} = current.slots[i];
+		current.slots[i] = {id, kind: 'fixed', exerciseId: pickId, durationSec};
+		panel = null;
+		touch();
+		return renderSlots();
+	}
+	if (act === 'cancel') {
+		panel = null;
+		return renderSlots();
+	}
+	if (act === 'apply') applyFilter();
+});
+
+function applyFilter() {
+	const {filter, slotId} = panel, label = panel.label.trim();
+	if (!isValidSlotFilter(filter)) {
+		panel.error = 'a filter slot needs at least one "must have" (+) or "any of" (~) tag';
+		return renderSlots();
+	}
+	if (slotId) {
+		const slot = current.slots.find(s => s.id === slotId);
+		slot.filter = filter;
+		if (label) slot.label = label;
+		else delete slot.label;
+	} else {
+		current.slots.push({id: newId(), kind: 'filter', filter, durationSec: null, ...(label && {label})});
+		$('rtAdded').textContent = `added a tag filter slot as #${current.slots.length}`;
+	}
+	panel = null;
+	touch();
+	renderSlots();
 }
+
+// --- adding exercises -------------------------------------------------------
+const renderPick = () => $('rtPick').innerHTML = pickList($('rtSearch').value);
 
 $('rtSearch').addEventListener('input', renderPick);
 $('rtPick').addEventListener('click', e => {
-	const ex = exerciseById(e.target.closest('[data-add]')?.dataset.add);
+	const ex = exerciseById(e.target.closest('[data-pick]')?.dataset.pick);
 	if (!ex || !current) return;
 	current.slots.push({id: newId(), kind: 'fixed', exerciseId: ex.id, durationSec: null});
 	$('rtAdded').textContent = `added “${ex.name}” as #${current.slots.length}`;
+	panel = null;
 	showError('');
 	touch();
 	renderSlots();

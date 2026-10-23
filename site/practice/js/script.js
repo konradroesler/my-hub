@@ -4,7 +4,7 @@ import {renderExercise} from './exercise.js';
 import {renderTags} from './tags.js';
 import {renderRoutines} from './routines.js';
 import {renderRoutine} from './routine.js';
-import {renderReview} from './review.js';
+import {renderReview, renderAdHoc} from './review.js';
 import {renderPlayer, renderBanner} from './player.js';
 import {renderHistory} from './history.js';
 
@@ -22,6 +22,7 @@ const ROUTES = [
 	[/^routines$/, 'routines', 'routines', renderRoutines],
 	[/^routine\/(.+)$/, 'routine', 'routines', renderRoutine],
 	[/^review\/(.+)$/, 'review', 'routines', renderReview],
+	[/^adhoc$/, 'review', 'routines', renderAdHoc],
 	[/^play\/(.+)$/, 'play', 'routines', renderPlayer],
 	[/^history$/, 'history', 'history', renderHistory],
 	[/^tags$/, 'tags', 'tags', renderTags],

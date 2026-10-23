@@ -1,8 +1,9 @@
-// Routine list (SPEC §6.1): every routine with its length; "+ new routine" opens the editor.
+// Routine list (SPEC §6.1): every routine with its length; "+ new routine" opens the editor, and
+// "build a session" the ad-hoc session builder (SPEC §6.3, review.js).
 import {doc} from './storage.js';
-import {routineDuration} from './session.js';
+import {routineDuration, fmtEstimate} from './session.js';
 import {newRoutine} from './routine.js';
-import {esc, fmtDuration, byName, plural} from './util.js';
+import {esc, byName, plural} from './util.js';
 
 export function renderRoutines() {
 	const routines = [...doc.routines].sort(byName);
@@ -11,7 +12,7 @@ export function renderRoutines() {
 		<div class="rtrow">
 			<a class="exname" href="#routine/${r.id}">${esc(r.name)}</a>
 			<button class="pill sage" data-start="${r.id}">▶ start</button>
-			<span class="rtmeta">${plural(r.slots.length, 'exercise')} · <span class="dur">${fmtDuration(routineDuration(r))}</span></span>
+			<span class="rtmeta">${plural(r.slots.length, 'exercise')} · <span class="dur">${fmtEstimate(routineDuration(r))}</span></span>
 			${r.description ? `<p class="rtdesc">${esc(r.description)}</p>` : ''}
 		</div>`).join('')
 		|| '<p class="empty">no routines yet</p>';
@@ -23,3 +24,4 @@ $('routineList').addEventListener('click', e => {
 	if (id) location.hash = '#review/' + id;
 });
 $('routineNew').addEventListener('click', newRoutine);
+$('adhocNew').addEventListener('click', () => location.hash = '#adhoc');
