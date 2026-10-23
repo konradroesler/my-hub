@@ -330,7 +330,7 @@ The input is a Routine plus the practice log. The output is a Session with statu
    - Candidates are non-archived exercises that match the filter **and** are not already used in this session. "Already used" includes the fixed slots from step 1.
    - If no candidates remain, relax the rule: allow exercises already in the session, but still never the item directly before this one.
    - If there are still no candidates, create an `unresolved` item.
-   - Otherwise, pick one by **weighted random selection** (§6.3).
+   - Otherwise, pick at random.
 3. **Planned duration.** `plannedDurationSec = slot.durationSec ?? exercise.defaultDurationSec`.
 4. **Ordering.** Items keep the routine's slot order. Resolution order only affects which exercises get chosen.
 
@@ -342,17 +342,7 @@ The input is a Routine plus the practice log. The output is a Session with statu
 
 Unresolved items MUST be visibly flagged. Starting the session skips them.
 
-### 6.3 Weighted random selection
-
-```
-daysSince(e) = whole days since the most recent LogEntry for e
-               (exercises never practised: treat as CAP)
-weight(e)    = 1 + min(daysSince(e), CAP)       // CAP = 30
-```
-
-Select with probability proportional to weight. `CAP` is a named constant in a single config module. The selection function MUST accept an injectable random source.
-
-### 6.4 Ad-hoc sessions
+### 6.3 Ad-hoc sessions
 A user can build a session directly by picking exercises, without a routine. They can optionally save it as a new routine made of fixed slots.
 
 ---
@@ -374,8 +364,8 @@ The player runs a session item by item. **Once a session has started, the only i
 - **Stop.** Ends the session immediately. The active item becomes `incomplete`, and the session's status becomes `stopped`. Stop asks for confirmation.
 
 ### 7.3 Transitions
-- When an item's countdown reaches 0, play a short audible cue and mark the item `done`.
-- The player then **auto-advances** through a **transition buffer**: a short countdown before the next item (constant, default 10 s) that shows which exercise comes next. Pause and stop also work during the buffer.
+- When an item's countdown reaches 0, mark the item `done`.
+- The player then **auto-advances** without a transition buffer.
 - After the last item the session status becomes `completed`, and a summary is shown (total time, items done).
 
 ### 7.4 Device behaviour
@@ -415,7 +405,7 @@ To be determined.
 2. Tags and exercise CRUD: library list, detail view, form, PDF attachments.
 3. Routines with fixed slots only, plus the player (timer, pause/stop, transitions, focus and PDF display). At this point the app is usable.
 4. Practice log, with writes from the player and the history views.
-5. Filter slots, session generation, weighted random selection, and the review step (re-roll/swap).
+5. Filter slots, session generation and the review step (re-roll/swap).
 
 ---
 
@@ -428,7 +418,3 @@ To be determined.
 - Repetitions within an item (e.g. "3 × 2 min")
 - Import or export formats other than the native `data.json`
 - Settings UI (defaults are constants in a config module)
-
-## 12. Open questions
-
-- Server runtime for the local HTTP server, e.g. Node.js with only the standard library, or Python's standard library. Either works, as long as it implements §3.3 and needs no third-party dependencies.
