@@ -1,0 +1,248 @@
+/* Shared applet styles. Colors come from theme.css; link that first. */
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	min-height: 100vh;
+	background: var(--bg);
+	color: var(--ink);
+	font: 16px/1.5 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+	display: flex;
+	justify-content: center;
+	padding: 6vh 16px 40px;
+}
+
+main {
+	width: 100%;
+	max-width: 760px;
+}
+
+header {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	margin-bottom: 18px;
+}
+
+h1 {
+	font-size: 1.15rem;
+	font-weight: 600;
+	letter-spacing: .08em;
+	text-transform: lowercase;
+	margin: 0;
+	color: var(--soft);
+}
+
+[hidden] {
+	display: none !important;
+}
+
+/* --- surfaces ------------------------------------------------------------- */
+.card {
+	background: var(--card);
+	border-radius: 22px;
+	box-shadow: var(--shadow);
+	padding: 28px 24px;
+	margin-bottom: 18px;
+}
+
+/* small uppercase caption */
+.group {
+	font-size: .8rem;
+	color: var(--soft);
+	letter-spacing: .06em;
+	text-transform: uppercase;
+}
+
+/* --- buttons -------------------------------------------------------------- */
+.controls {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
+}
+
+button.pill {
+	font: inherit;
+	font-size: .92rem;
+	color: var(--ink);
+	border: 0;
+	border-radius: 999px;
+	padding: 8px 16px;
+	cursor: pointer;
+	background: var(--line);
+	transition: filter .15s, transform .1s;
+}
+
+button.pill:hover {
+	filter: brightness(.97);
+}
+
+button.pill:active {
+	transform: scale(.97);
+}
+
+.lav {
+	--tint: var(--lav);
+}
+
+.sage {
+	--tint: var(--sage);
+}
+
+.peach {
+	--tint: var(--peach);
+}
+
+.rose {
+	--tint: var(--rose);
+}
+
+button.pill.lav,
+button.pill.sage,
+button.pill.peach,
+button.pill.rose {
+	background: var(--tint);
+}
+
+button.icon {
+	font: inherit;
+	background: transparent;
+	border: 0;
+	color: var(--soft);
+	font-size: 1.3rem;
+	line-height: 1.2;
+	cursor: pointer;
+	padding: 4px 8px;
+	border-radius: 10px;
+}
+
+button.icon:hover {
+	background: var(--line);
+}
+
+.chip {
+	font: inherit;
+	font-size: .8rem;
+	color: var(--ink);
+	background: var(--bg);
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	padding: 3px 10px;
+	cursor: pointer;
+}
+
+.chip:hover {
+	background: var(--line);
+}
+
+/* --- keyboard hints ------------------------------------------------------- */
+.keys {
+	text-align: center;
+	color: var(--soft);
+	font-size: .75rem;
+	margin-top: 16px;
+}
+
+kbd {
+	font: inherit;
+	background: var(--line);
+	border-radius: 5px;
+	padding: 0 5px;
+}
+
+/* --- forms ---------------------------------------------------------------- */
+.row {
+	display: grid;
+	grid-template-columns: 110px 1fr;
+	gap: 10px;
+	align-items: center;
+	padding: 8px 0;
+	border-bottom: 1px solid var(--line);
+}
+
+.row:last-child {
+	border-bottom: 0;
+}
+
+.row>label:first-child,
+.row>span:first-child {
+	color: var(--soft);
+	font-size: .85rem;
+}
+
+.inline {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+
+select,
+input[type=number],
+input[type=text] {
+	font: inherit;
+	font-size: .9rem;
+	color: var(--ink);
+	background: var(--bg);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	padding: 5px 8px;
+}
+
+input[type=text]:focus {
+	outline: 2px solid var(--lav);
+	outline-offset: -1px;
+}
+
+input::placeholder {
+	color: var(--soft);
+}
+
+input[type=number] {
+	width: 70px;
+}
+
+input[type=range] {
+	accent-color: var(--lav-ink);
+	width: 160px;
+}
+
+input[type=checkbox] {
+	accent-color: var(--lav-ink);
+}
+
+.check {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	font-size: .88rem;
+	cursor: pointer;
+}
+
+@media (max-width: 520px) {
+	.row {
+		grid-template-columns: 1fr;
+		gap: 4px;
+	}
+
+	.card {
+		padding: 22px 16px;
+	}
+}
+
+/* --- hub status ----------------------------------------------------------- */
+.hub-offline {
+	position: fixed;
+	bottom: 16px;
+	left: 50%;
+	transform: translateX(-50%);
+	background: var(--card);
+	color: var(--soft);
+	box-shadow: var(--shadow);
+	border-radius: 999px;
+	padding: 6px 14px;
+	font-size: .85rem;
+}

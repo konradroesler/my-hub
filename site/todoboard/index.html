@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Todo Board</title>
+	<link rel="stylesheet" href="../theme.css">
+	<link rel="stylesheet" href="../base.css">
+	<script src="../base.js"></script>
+	<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+	<main>
+		<header>
+			<h1>Todo Board</h1>
+			<div>
+				<button class="icon" id="theme" aria-label="Theme"></button>
+			</div>
+		</header>
+
+		<input type="text" class="add" id="add" placeholder="+ add a todo" aria-label="Add a todo">
+
+		<div id="todos">
+			<div class="board" id="board"></div>
+
+			<details class="completed" id="doneSec">
+				<summary class="group">completed <span id="doneCount"></span></summary>
+				<div class="board" id="doneBoard"></div>
+			</details>
+		</div>
+
+		<div class="keys">
+			<kbd>N</kbd> new todo · <kbd>Enter</kbd> add · double-click to edit
+		</div>
+	</main>
+
+	<dialog id="noteDlg">
+		<header>
+			<h2 id="noteTitle"></h2>
+			<button class="icon" id="noteClose" aria-label="Close note">×</button>
+		</header>
+		<textarea id="noteText" placeholder="Notes…" aria-label="Note"></textarea>
+	</dialog>
+
+	<script type="module" src="script.js"></script>
+</body>
+
+</html>

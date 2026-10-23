@@ -1,0 +1,1 @@
+initTheme($('theme'));

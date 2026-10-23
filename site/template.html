@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- Starting point for a new applet: copy to <name>/index.html. -->
+<html lang="en">
+
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Applet</title>
+	<link rel="stylesheet" href="../theme.css">
+	<link rel="stylesheet" href="../base.css">
+	<script src="../base.js"></script>
+	<style>
+		/* applet-specific styles */
+	</style>
+</head>
+
+<body>
+	<main>
+		<header>
+			<h1>Applet</h1>
+			<div>
+				<button class="icon" id="theme" aria-label="Theme"></button>
+			</div>
+		</header>
+
+		<section class="card">
+		</section>
+	</main>
+
+	<script type="module">
+		initTheme($('theme'));
+	</script>
+</body>
+
+</html>

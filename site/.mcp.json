@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "type": "stdio",
+      "command": "sh",
+      "args": ["-c", "exec npx @playwright/mcp@latest --executable-path \"$(command -v chromium || command -v google-chrome-stable)\""]
+    }
+  }
+}
