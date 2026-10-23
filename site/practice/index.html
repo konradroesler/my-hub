@@ -109,10 +109,33 @@
 			</div>
 		</section>
 
+		<!-- practice history -->
 		<section class="view" id="view-history" hidden>
 			<div class="card">
-				<div class="group">sessions</div>
-				<p class="empty" id="historyEmpty"></p>
+				<div class="group head">sessions <span class="count" id="hCount"></span></div>
+				<div id="hSessions"></div>
+				<button type="button" class="chip more" id="hMore" hidden></button>
+			</div>
+			<div class="card">
+				<div class="titlerow">
+					<div class="group">time per skill</div>
+					<div class="seg" id="hPeriod" role="group" aria-label="Period">
+						<button type="button" class="chip" data-period="week">last 7 days</button>
+						<button type="button" class="chip" data-period="month">last 30 days</button>
+						<button type="button" class="chip" data-period="custom">custom</button>
+					</div>
+				</div>
+				<div class="inline" id="hCustom" hidden>
+					<label class="inline">from <input type="date" id="hFrom"></label>
+					<label class="inline">to <input type="date" id="hTo"></label>
+				</div>
+				<p class="summary" id="hSkillSummary"></p>
+				<div id="hSkills"></div>
+			</div>
+			<div class="card">
+				<div class="group head">neglected</div>
+				<div id="hNeglected"></div>
+				<button type="button" class="chip more" id="hNegMore" hidden></button>
 			</div>
 		</section>
 
@@ -200,6 +223,32 @@
 			<div class="controls">
 				<button type="button" class="pill" id="fCancel">cancel</button>
 				<button type="submit" class="pill lav" id="fSave">save</button>
+			</div>
+		</form>
+	</dialog>
+
+	<!-- log entry editor: modal over the current page (log-entry.js) -->
+	<dialog class="modal" id="logDialog" aria-labelledby="lTitle">
+		<form class="card" id="logForm" novalidate>
+			<div class="group" id="lTitle">log entry</div>
+			<p class="summary" id="lWhat"></p>
+			<div class="row">
+				<label for="lDur">duration</label>
+				<input type="text" id="lDur" placeholder="m:ss" class="slotdur">
+			</div>
+			<div class="row">
+				<label for="lBpm">bpm reached</label>
+				<input type="number" id="lBpm" min="1" step="1">
+			</div>
+			<div class="row top">
+				<label for="lNote">note</label>
+				<textarea id="lNote" rows="4" placeholder="how did it go?"></textarea>
+			</div>
+			<ul class="error" id="lErrors" hidden></ul>
+			<div class="controls">
+				<button type="button" class="pill rose" id="lDelete">delete</button>
+				<button type="button" class="pill" id="lCancel">cancel</button>
+				<button type="submit" class="pill lav">save</button>
 			</div>
 		</form>
 	</dialog>

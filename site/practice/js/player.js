@@ -7,6 +7,7 @@ import {doc, persist, now} from './storage.js';
 import {DELETED_EXERCISE, CHECKPOINT_SEC} from './config.js';
 import {showPdfs} from './pdfs.js';
 import {exerciseById, routineById, sessionById, activeSession, playable, itemName, endItem, stopSession} from './session.js';
+import {showSession} from './history.js';
 import {esc, fmtDuration} from './util.js';
 
 /** @typedef {import('./types.js').Session} Session */
@@ -243,7 +244,11 @@ function doneTarget(s) {
 	return '#routines';
 }
 
-/** Summary of a finished session (SPEC §7.3): total time and items done. @param {Session} s */
+// The session whose summary is shown.
+let shown = null;
+
+/** Summary of a finished session (SPEC §7.3): total time and items done. Notes and BPM are added
+ *  afterwards in the history (SPEC §8.3). @param {Session} s */
 function renderSummary(s) {
 	const items = playable(s);
 	const total = items.reduce((sum, i) => sum + i.actualDurationSec, 0);
@@ -264,12 +269,17 @@ function renderSummary(s) {
 				<span class="badge">${STATUS[i.status]}</span>
 			</div>`).join('')}
 		</div>
-		<div class="controls"><button class="pill lav" data-act="done" data-href="${doneTarget(s)}">done</button></div>`;
+		<div class="controls">
+			${doc.log.some(l => l.sessionId === s.id) ? '<button class="pill" data-act="notes">add notes / bpm</button>' : ''}
+			<button class="pill lav" data-act="done" data-href="${doneTarget(s)}">done</button>
+		</div>`;
+	shown = s;
 }
 
 $('plMain').addEventListener('click', e => {
 	const b = e.target.closest('button[data-act]');
 	if (b?.dataset.act === 'done') location.hash = b.dataset.href;
+	if (b?.dataset.act === 'notes' && shown) showSession(shown.id);
 	if (!P) return;
 	if (b?.dataset.act === 'toggle') toggle();
 	if (b?.dataset.act === 'stop') stop();

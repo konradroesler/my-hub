@@ -8,9 +8,9 @@ Status of the work on [SPEC.md](SPEC.md), which is the source of truth. Update t
 |---|---|---|
 | 1 | Skeleton, `storage.js`, JSDoc types | **done** |
 | 2 | Tags and exercise CRUD: library list, detail view, form, PDF attachments | **done** ("Practise this now" was added in step 3) |
-| 3 | Routines with fixed slots only, plus the player | **done**, see below for what step 4 and 5 still owe |
-| 4 | Practice log, writes from the player, history views | next. **The player already writes log entries** (done in step 3, see Decisions); the per-exercise history from §8.2 already exists |
-| 5 | Filter slots, session generation, review step (re-roll/swap), ad-hoc sessions (§6.3) | not started. Fixed-slot generation, a read-only review and single-exercise ad-hoc sessions exist |
+| 3 | Routines with fixed slots only, plus the player | **done** |
+| 4 | Practice log, writes from the player, history views | **done** (the player's log writes were done in step 3) |
+| 5 | Filter slots, session generation, review step (re-roll/swap), ad-hoc sessions (§6.3) | next. Fixed-slot generation, a read-only review and single-exercise ad-hoc sessions exist |
 
 ### Done in step 3
 
@@ -18,11 +18,14 @@ Status of the work on [SPEC.md](SPEC.md), which is the source of truth. Update t
 - Deleted exercises in sessions (SPEC §4.5, §7.6): played normally with `DELETED_EXERCISE` as the name (also under "up next" and in the summary), no focus points, tempo or PDFs, and a log entry is written.
 - Tested against a throwaway server: routine editing, a full session with auto-advance and an unresolved (archived) slot, pause, reload (resumes paused), navigating away (pauses, banner), stop (player and banner), starting while another session is in progress, a deleted-exercise item, space key, `data.other` kept intact; light and dark theme; 375px width without horizontal scroll.
 
-### To do in step 4
+### Done in step 4
 
-- History list, time per skill tag, neglected list, editing and deleting log entries (SPEC §8.2, §8.3). The player already writes the entries (`endItem()` in `session.js`), so no player changes should be needed.
-- **Log entries for deleted exercises** (SPEC §4.6, §8.2): these are already written. The history views must show them with `DELETED_EXERCISE`, and their time counts towards no skill tag. The user can delete them in the log view. The user's reasoning: recording is the safe default, since an entry can always be deleted later.
-- Session items with a dangling `exerciseId` show `itemName()` from `session.js`, which already returns the placeholder.
+- History tab (SPEC §8.2): the session list (expand a session for its items, times, BPM and notes), time per skill tag (last 7 days / last 30 days / custom dates) as a bar chart, and the neglected list.
+- Log entry editor (SPEC §8.3): note, BPM reached, duration, delete. Opened from a session in the history list and from the per-exercise history on the exercise page.
+- Deleted exercises (SPEC §4.6, §8.2): their entries and items show `DELETED_EXERCISE`, count towards no skill tag (they're in the "without a skill tag" line), and can be edited and deleted. Recording them is the user's choice: an entry can always be deleted later.
+- The session summary has "add notes / bpm", which opens the history with that session expanded.
+- `fmtDuration` shows hours from 1 h on ("1:05:30"), and `parseDuration` accepts `h:mm:ss`.
+- Tested against a throwaway server: editing (including validation), deleting a deleted exercise's entry, sums per period checked by hand (an exercise with two skill tags counts towards both), custom dates including a reversed range, "show all" in neglected (archived left out, never practised first), editing from the exercise page without losing the scroll position, the summary's notes button; light and dark theme; 375px width without horizontal scroll.
 
 ### To do in step 5
 
@@ -44,13 +47,13 @@ practice/
 
 All modules are native ES modules in `js/`. They import each other with `./name.js` and share one level, so keep new modules there and don't nest folders. Most render with HTML template strings (escape with `esc()`) plus event delegation on static containers in `index.html`.
 
-- `index.html`: page shell. Tab nav, the "session in progress" banner (`#sessionBanner`), then one `<section class="view" id="view-<name>">` per view: `library`, `exercise` (detail), `routines`, `routine` (editor), `review` (session preview), `play` (player and summary), `history`, `tags`. `history` is still a placeholder that shows a count. The exercise form sits outside `<main>` in `<dialog id="exDialog">`.
+- `index.html`: page shell. Tab nav, the "session in progress" banner (`#sessionBanner`), then one `<section class="view" id="view-<name>">` per view: `library`, `exercise` (detail), `routines`, `routine` (editor), `review` (session preview), `play` (player and summary), `history`, `tags`. The two modal dialogs sit outside `<main>`: the exercise form `<dialog id="exDialog">` and the log entry editor `<dialog id="logDialog">`.
 - Each view's cards are labelled with what they contain:
   - library: a "search" card (search, tag filter, archived toggle), then an "exercises <count>" card with the list and the "+ new exercise" button
   - routines: a "routines <count>" card with the list and the "+ new routine" button
   - routine: a card with name, description and actions, then an "exercises <count>" card with the slots, the total and "add an exercise"
   - tags: a "new tag" card, then a "tags <count>" card
-  - history: "sessions"
+  - history: "sessions <count>", then "time per skill" (with the period switch), then "neglected"
 - `js/script.js`: router. The URL hash picks the route: `#library`, `#exercise/<id>`, `#routines`, `#routine/<id>`, `#review/<routine-id>`, `#play/<session-id>`, `#history`, `#tags`. Each route names a view, the tab to highlight and a render function. A render function may return a `leave()` handler, which runs before the next route renders (used to revoke PDF object URLs and to pause the player). After each render the banner is updated. Views with an id in the route scroll to the top on every render. To add a view, add a section and a `ROUTES` entry. To re-render the current view in place, dispatch a `hashchange` event.
 - `js/config.js`: constants. `STORE_KEY`, `SCHEMA_VERSION`, `ATTACHMENT_NAME`, `PDF_TYPE`; `TAG_COLORS` (tint names); `DEFAULT_DURATION_SEC` (5 min, prefilled in the new-exercise form); `DELETED_EXERCISE` (placeholder text); `CHECKPOINT_SEC` (15 s, how often a running session is saved).
 - `js/types.js`: JSDoc typedefs for SPEC §4. Import with `/** @typedef {import('./types.js').Exercise} Exercise */`.
@@ -59,7 +62,7 @@ All modules are native ES modules in `js/`. They import each other with `./name.
   - `newId()`, `now(ms?)` (ISO timestamp of now, or of a `Date.now()` value), `emptyDocument()`.
   - `attachmentName()`, `isPdf()`, `uploadPdf()`, `pdfUrl()` (object URL), `deletePdf()` (a 404 counts as success).
   - Failed attachment calls show "hub offline". Only a successful `persist()` hides the notice again.
-- `js/util.js`: `esc`, `fmtDuration` (330 → "5:30"), `parseDuration` ("5:30" → 330, "5" → 300, "" → null, else NaN), `fmtDate`, `byName`, `plural`, `list`.
+- `js/util.js`: `esc`, `fmtDuration` (330 → "5:30", 3930 → "1:05:30"), `parseDuration` ("5:30" → 330, "5" → 300, "1:05:30" → 3930, "" → null, else NaN), `fmtDate`, `fmtDateTime`, `fmtDayTime` ("Fri 14:57"), `startOfDay`, `daysBetween` (calendar days, local time), `byName`, `plural`, `list`.
 - `js/tags.js`: `tagById`, `tagByName` (case-insensitive), `sortedTags` (skill tags first), `tagClass`, `tagChips`, and `createTag` (validates; not persisted). Also the tag management view `renderTags()`: create, rename, cycle colour, change kind, delete, with usage counts per tag (exercises and routines). Errors from adding a tag show in the "new tag" card; errors from renaming or deleting show in the list card.
 - `js/filter.js`: TagFilter logic. `matchesFilter` (allOf/anyOf/noneOf), `emptyFilter`, `isEmptyFilter`, `pruneFilter`, and a chip editor (`filterChips`, `cycleTag`): each click cycles a tag through off → must have → any of → must not have. **Reuse it for routine filter slots in step 5.** Remember that a slot filter needs at least one allOf/anyOf tag; the library filter has no such rule.
 - `js/library.js`: list view `renderLibrary()`. Free-text search (`matchesSearch`: every word must appear in the name, description or a focus point; also used by the routine editor), the tag filter, a show-archived toggle; rows show tags, duration and a PDF count. Filter state is in memory only.
@@ -82,7 +85,12 @@ All modules are native ES modules in `js/`. They import each other with `./name.
   - It closes on cancel, a click on the backdrop (only when the press also started on the backdrop, so a text selection dragged out of the card doesn't close it), Escape, or navigation (back button). All of these discard unsaved changes.
   - Every way of closing runs `cleanup()` through the dialog's `close` event.
   - After a save it shows the exercise: it navigates to a new exercise, or re-renders the detail when an existing one was edited.
-- `js/exercise-history.js`: per-exercise history (SPEC §8.2): a summary, a BPM-over-time SVG line chart with a hover crosshair and tooltip (`mountHistory()` draws it at the container width and redraws on resize), and the entry list. It reads `doc.log`, which the player now writes. Step 4 can reuse it.
+- `js/exercise-history.js`: per-exercise history (SPEC §8.2): a summary, a BPM-over-time SVG line chart with a hover crosshair and tooltip (`mountHistory()` draws it at the container width and redraws on resize), and the entry list. Each entry has an edit button (`[data-entry]`); `exercise.js` opens the editor and then re-renders only the history card.
+- `js/log-entry.js`: the log entry editor `openEntry(entry, onChange)`, a modal dialog like the exercise form (cancel, backdrop, Escape and navigation close it without saving). Saves or deletes the entry, persists, then calls `onChange` so the caller re-renders its part.
+- `js/history.js`: the history view `renderHistory()`, and `showSession(id)` (opens it with that session expanded and scrolled into view). UI state (expanded sessions, page size, period, custom dates) is in memory only.
+  - Sessions: newest first, 20 at a time ("show more"). Each is a `<details>`; its items are paired with their log entries by `sessionEntries()` (entries don't name their item, so they're matched in order by exercise; leftovers are listed at the end).
+  - Time per skill: `periodRange()` gives the time range; bars are drawn with plain HTML (one series in `--chart-line`, value at the bar tip, 4px rounded end, hover tooltip per row). Every skill tag is listed, also with 0:00.
+  - Neglected: first 8, "show all".
 - `style.css`: all app styles. Colors come only from `../theme.css`.
 
 The applet is listed in the hub launcher (`../index.html`, tint `rose`).
@@ -133,6 +141,16 @@ Step 3:
 - Session names: "<routine name> · <date>"; "practise this now" uses "<exercise name> · <date>". The date is formatted in the browser's locale when the session is created.
 - The summary (shown after completion and after stop) lists each played item with its time and status; "done" returns to the routine, else to the exercise of a single-exercise session, else to the routine list.
 - No sound at item transitions (audio tools are out of scope, SPEC §10).
+
+Step 4:
+
+- **Times in the history come from the log entries**, so edited durations count: a session's total is the sum of its entries. The session's items keep the time the player recorded (the session is a snapshot), and the expanded session shows each item's entry time where it has one. Editing an entry's duration doesn't change the item.
+- **Periods are rolling and include today**: "last 7 days" and "last 30 days" rather than calendar week and month (a calendar week would be nearly empty on a Monday). Custom: two dates, both inclusive, in local time. The period is chosen by when an entry started.
+- Time per skill tag uses each exercise's **current** tags. All skill tags are shown, sorted by time, including those with no time (that shows what's being skipped). Time without any skill tag (untagged or deleted exercises) is one hint line under the bars, not a bar. The summary line shows the period's total; the bars can add up to more, since an exercise with several skill tags counts towards each.
+- Sessions in the list are titled by their stored name (routine or exercise name plus the creation date), with weekday and start time, status counts ("2 done · 1 incomplete · 1 not played"), and a badge for stopped or in-progress sessions. Unresolved items aren't listed. An item gets "+ note / bpm" (or "edit") only if it has a log entry, i.e. it was played for more than 0 s.
+- Neglected: "today", "yesterday", "n days ago" in calendar days; never practised ones ("never", in the error colour) first, then the longest ago; ties by name. Archived exercises are left out (SPEC §8.2).
+- The log entry editor takes the duration as one `m:ss` (or `h:mm:ss`) field like the routine slots, not the exercise form's minutes and seconds fields. BPM reached doesn't change the exercise's `currentBpm`, which stays manual (SPEC §4.3).
+- The summary's "add notes / bpm" button only appears if the session has log entries.
 
 ## Open questions (flag to the user, don't invent)
 

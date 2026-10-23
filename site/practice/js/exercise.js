@@ -6,6 +6,7 @@ import {openForm} from './exercise-form.js';
 import {showPdfs} from './pdfs.js';
 import {exerciseById, adHocSession} from './session.js';
 import {startSession} from './player.js';
+import {openEntry} from './log-entry.js';
 import {esc, fmtDuration, fmtDate, plural, list} from './util.js';
 
 // Revokes the object URLs of the PDFs shown; runs when leaving the view.
@@ -49,10 +50,20 @@ export function renderExercise(id) {
 	$('exPdfs').hidden = !ex.attachments.length;
 	dropPdfs = showPdfs($('exPdfList'), ex.attachments);
 	$('exHistory').hidden = false;
-	$('exHistoryBody').innerHTML = exerciseHistory(ex);
-	mountHistory($('exHistoryBody'));
+	renderHistory(ex);
 	return leave;
 }
+
+function renderHistory(ex) {
+	$('exHistoryBody').innerHTML = exerciseHistory(ex);
+	mountHistory($('exHistoryBody'));
+}
+
+// Editing an entry re-renders only the history, so the page keeps its scroll position.
+$('exHistoryBody').addEventListener('click', e => {
+	const entry = doc.log.find(l => l.id === e.target.closest('[data-entry]')?.dataset.entry), ex = current;
+	if (entry && ex) openEntry(entry, () => current === ex && renderHistory(ex));
+});
 
 function leave() {
 	dropPdfs?.();

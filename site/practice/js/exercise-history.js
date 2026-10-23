@@ -1,5 +1,5 @@
-// Per-exercise practice history (SPEC §8.2): log entries plus a BPM-over-time chart.
-// Log entries are only written by the player (step 3/4); until then this shows "not practised yet".
+// Per-exercise practice history (SPEC §8.2): log entries plus a BPM-over-time chart. Each entry
+// has an edit button ([data-entry]); exercise.js opens the editor (log-entry.js) for it.
 import {doc} from './storage.js';
 import {esc, fmtDuration, fmtDate, plural} from './util.js';
 
@@ -17,6 +17,7 @@ export function exerciseHistory(ex) {
 				<span>${fmtDate(l.startedAt)}</span>
 				<span class="dur">${fmtDuration(l.durationSec)}</span>
 				<span class="bpm">${l.bpmReached != null ? l.bpmReached + ' bpm' : ''}</span>
+				<button type="button" class="icon" data-entry="${l.id}" title="Edit note, bpm or duration" aria-label="Edit entry">✎</button>
 				${l.note ? `<p class="note">${esc(l.note)}</p>` : ''}
 			</div>`).join('')}
 		</div>`;

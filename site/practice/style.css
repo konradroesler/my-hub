@@ -354,7 +354,8 @@ ul.focus {
 	stroke-dasharray: 3 3;
 }
 
-.plot .tip {
+.plot .tip,
+.bars .tip {
 	position: absolute;
 	pointer-events: none;
 	background: var(--card);
@@ -373,7 +374,8 @@ ul.focus {
 
 .logrow {
 	display: grid;
-	grid-template-columns: 1fr auto 70px;
+	grid-template-columns: 1fr auto 70px auto;
+	align-items: center;
 	gap: 2px 12px;
 	padding: 8px 0;
 	border-bottom: 1px solid var(--line);
@@ -382,6 +384,11 @@ ul.focus {
 
 .logrow:last-child {
 	border-bottom: 0;
+}
+
+.logrow .icon {
+	font-size: 1rem;
+	padding: 2px 6px;
 }
 
 .logrow .bpm {
@@ -394,6 +401,198 @@ ul.focus {
 	margin: 0;
 	color: var(--soft);
 	white-space: pre-wrap;
+}
+
+/* --- history view -------------------------------------------------------- */
+/* period switch: chips, the chosen one filled */
+.seg {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.chip[aria-pressed=true] {
+	background: var(--lav);
+	border-color: var(--lav);
+}
+
+.chip.more {
+	display: block;
+	margin: 12px auto 0;
+}
+
+input[type=date] {
+	font: inherit;
+	font-size: .9rem;
+	color: var(--ink);
+	background: var(--bg);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	padding: 4px 8px;
+}
+
+#hCustom {
+	margin-bottom: 4px;
+	font-size: .88rem;
+	color: var(--soft);
+}
+
+.sesrow {
+	border-bottom: 1px solid var(--line);
+}
+
+.sesrow:last-child {
+	border-bottom: 0;
+}
+
+.sesrow summary {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 2px 12px;
+	padding: 12px 0;
+	cursor: pointer;
+	list-style: none;
+}
+
+.sesrow summary::-webkit-details-marker {
+	display: none;
+}
+
+.sesrow summary:hover .sesname {
+	color: var(--lav-ink);
+}
+
+.sesrow summary:focus-visible {
+	outline: 2px solid var(--lav-ink);
+	outline-offset: 2px;
+	border-radius: 6px;
+}
+
+.sesname {
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+/* ▸ / ▾ before the name */
+.sesname::before {
+	content: "▸ ";
+	color: var(--soft);
+}
+
+.sesrow[open] .sesname::before {
+	content: "▾ ";
+}
+
+.sesmeta {
+	grid-column: 1 / -1;
+	color: var(--soft);
+	font-size: .85rem;
+}
+
+.sesitems {
+	margin: 0 0 12px 16px;
+}
+
+.itemrow {
+	display: grid;
+	grid-template-columns: 1fr auto auto auto;
+	align-items: center;
+	gap: 4px 10px;
+	padding: 6px 0;
+	font-size: .9rem;
+}
+
+.itemrow + .itemrow {
+	border-top: 1px dashed var(--line);
+}
+
+.iname {
+	overflow-wrap: anywhere;
+}
+
+.itemrow .note {
+	grid-column: 1 / -1;
+	margin: 0;
+	color: var(--soft);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.itemrow .note b {
+	color: var(--ink);
+	font-weight: 600;
+}
+
+/* time per skill: one horizontal bar per skill tag, single series */
+.bars {
+	position: relative;
+	margin-top: 12px;
+}
+
+.barrow {
+	display: grid;
+	grid-template-columns: minmax(70px, 30%) 1fr;
+	align-items: center;
+	gap: 10px;
+	padding: 5px 0;
+}
+
+.barlabel {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.barlabel .tag {
+	white-space: normal;
+}
+
+.bartrack {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+/* leaves room for the value at the tip; 4px rounded data end, square at the baseline */
+.barfill {
+	flex: none;
+	height: 14px;
+	width: calc((100% - 5em) * var(--p));
+	background: var(--chart-line);
+	border-radius: 0 4px 4px 0;
+}
+
+.barval {
+	font-size: .85rem;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.negrow {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 10px 0;
+	border-bottom: 1px solid var(--line);
+	color: var(--ink);
+	text-decoration: none;
+}
+
+.negrow:last-of-type {
+	border-bottom: 0;
+}
+
+.negrow:hover .exname {
+	color: var(--lav-ink);
+}
+
+.negrow > :last-child {
+	white-space: nowrap;
+	font-size: .88rem;
+}
+
+.never {
+	color: var(--rose-ink);
 }
 
 /* --- form ----------------------------------------------------------------- */
@@ -438,7 +637,8 @@ ul.focus {
 	display: inline-block;
 }
 
-#exForm .controls {
+#exForm .controls,
+#logForm .controls {
 	margin-top: 18px;
 }
 
@@ -807,5 +1007,18 @@ ul.focus.big li + li {
 @media (max-width: 520px) {
 	.pdf iframe {
 		height: 60vh;
+	}
+
+	/* session items: the name on its own line, status, time and button below */
+	.itemrow {
+		grid-template-columns: 1fr auto auto;
+	}
+
+	.itemrow .iname {
+		grid-column: 1 / -1;
+	}
+
+	.itemrow .badge {
+		justify-self: start;
 	}
 }
