@@ -1,7 +1,6 @@
 // Entry point: theme and routing. Data lives in storage.js (see ../SPEC.md, ../PROGRESS.md).
 import {renderLibrary} from './library.js';
 import {renderExercise} from './exercise.js';
-import {renderTags} from './tags.js';
 import {renderRoutines} from './routines.js';
 import {renderRoutine} from './routine.js';
 import {renderReview, renderAdHoc} from './review.js';
@@ -25,7 +24,6 @@ const ROUTES = [
 	[/^adhoc$/, 'review', 'routines', renderAdHoc],
 	[/^play\/(.+)$/, 'play', 'routines', renderPlayer],
 	[/^history$/, 'history', 'history', renderHistory],
-	[/^tags$/, 'tags', 'tags', renderTags],
 ];
 
 let leave = null, lastView = null;

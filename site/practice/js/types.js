@@ -1,13 +1,13 @@
 // Data shapes of the practice app (SPEC §4), as JSDoc typedefs only; this module exports nothing.
 // Use from other modules with e.g. /** @typedef {import('./types.js').Exercise} Exercise */
-// Conventions: ids are UUID v4 from crypto.randomUUID(), never changed or reused; timestamps are
+// Conventions: ids are UUID v4 from crypto.randomUUID(), never changed or reused (except tag ids,
+// which are fixed by the tagging scheme); timestamps are
 // ISO 8601 UTC strings ("2026-10-20T14:57:00Z"); durations are integer seconds; tempo is integer BPM.
 
 /**
  * Root of the app's data, stored as data.practice in the hub's data.json.
  * @typedef {object} DataDocument
- * @property {1} schemaVersion
- * @property {Tag[]} tags
+ * @property {2} schemaVersion  1 had a `tags` array of user-made tags (migrated in storage.js)
  * @property {Exercise[]} exercises
  * @property {Routine[]} routines
  * @property {Session[]} sessions
@@ -15,13 +15,11 @@
  */
 
 /**
+ * A tag of the fixed tagging scheme (SPEC §11, TAG_SCHEME in config.js). Not stored; built in tags.js.
  * @typedef {object} Tag
- * @property {string} id
- * @property {string} name  unique, case-insensitive
- * @property {'skill' | 'meta'} kind  skill = what is trained (tone, technique…); meta = other properties (difficulty, key…)
- * @property {string} [color]  optional display colour
- * @property {string} createdAt
- * @property {string} updatedAt
+ * @property {string} id  "<dimension>:<value slug>", e.g. "skill:time-rhythm"; stored in Exercise.tagIds and TagFilter
+ * @property {string} name  e.g. "time/rhythm"
+ * @property {'skill' | 'material' | 'level' | 'instrument'} dimension
  */
 
 /**
@@ -30,7 +28,7 @@
  * @property {string} name
  * @property {string} description  free text: what to play and how
  * @property {string[]} focusOn  short bullet points shown large during practice; ideally 1–5
- * @property {string[]} tagIds  Tag ids; may be empty
+ * @property {string[]} tagIds  Tag ids, any number per dimension; may be empty
  * @property {Attachment[]} attachments  PDF only
  * @property {number} nextAttachmentNumber  starts at 1, never reused (SPEC §3.2)
  * @property {number} defaultDurationSec  > 0; used when a routine slot doesn't override it

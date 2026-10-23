@@ -1,10 +1,10 @@
 // History view (SPEC §8.2): the session list, with each session's items and log entries (edited
-// in log-entry.js, SPEC §8.3), time per skill tag over a period, and neglected exercises.
+// in log-entry.js, SPEC §8.3), time per skill area over a period, and neglected exercises.
 // Times come from the log entries, so edited durations count. Entries whose exercise was deleted
-// show the placeholder and count towards no skill tag.
+// show the placeholder and count towards no skill area.
 import {doc} from './storage.js';
 import {exerciseById, itemName} from './session.js';
-import {tagById, sortedTags, tagClass} from './tags.js';
+import {TAGS, tagById, tagClass} from './tags.js';
 import {openEntry} from './log-entry.js';
 import {esc, fmtDuration, fmtDayTime, startOfDay, daysBetween, byName, plural} from './util.js';
 
@@ -104,7 +104,7 @@ $('hMore').addEventListener('click', () => {
 	renderSessions();
 });
 
-// --- time per skill tag -----------------------------------------------------
+// --- time per skill area ----------------------------------------------------
 // Periods are rolling and include today: the last 7 or 30 days, or custom dates (inclusive).
 
 const dayInput = ms => {
@@ -137,12 +137,12 @@ function renderSkills() {
 		const t = Date.parse(l.startedAt);
 		return t >= range[0] && t < range[1];
 	});
-	// An entry counts towards each skill tag of its exercise (SPEC §8.2); deleted exercises towards none.
-	const perTag = new Map(), skills = sortedTags().filter(t => t.kind === 'skill');
+	// An entry counts towards each skill area tag of its exercise (SPEC §8.2, §11); deleted exercises towards none.
+	const perTag = new Map(), skills = TAGS.filter(t => t.dimension === 'skill');
 	let total = 0, untagged = 0;
 	for (const l of entries) {
 		total += l.durationSec;
-		const tags = (exerciseById(l.exerciseId)?.tagIds ?? []).map(tagById).filter(t => t?.kind === 'skill');
+		const tags = (exerciseById(l.exerciseId)?.tagIds ?? []).map(tagById).filter(t => t?.dimension === 'skill');
 		if (!tags.length) untagged += l.durationSec;
 		for (const t of tags) {
 			const v = perTag.get(t.id) ?? {sec: 0, entries: 0};
@@ -150,12 +150,8 @@ function renderSkills() {
 		}
 	}
 	$('hSkillSummary').textContent = entries.length
-		? `${fmtDuration(total)} practised in ${plural(entries.length, 'entry', 'entries')}` + (perTag.size ? ' · an exercise with several skill tags counts towards each' : '')
+		? `${fmtDuration(total)} practised in ${plural(entries.length, 'entry', 'entries')}` + (perTag.size ? ' · an exercise with several skill areas counts towards each' : '')
 		: 'nothing practised in this period';
-	if (!skills.length) {
-		$('hSkills').innerHTML = '<p class="empty">no skill tags yet · <a href="#tags">add some</a></p>';
-		return;
-	}
 	const rows = skills.map(t => ({t, ...(perTag.get(t.id) ?? {sec: 0, entries: 0})})).sort((a, b) => b.sec - a.sec || byName(a.t, b.t));
 	const max = Math.max(1, ...rows.map(r => r.sec));
 	$('hSkills').innerHTML = `
@@ -167,7 +163,7 @@ function renderSkills() {
 				</div>`).join('')}
 			<div class="tip" hidden></div>
 		</div>
-		${untagged ? `<p class="hint">${fmtDuration(untagged)} without a skill tag (exercises with no skill tag, or deleted ones)</p>` : ''}`;
+		${untagged ? `<p class="hint">${fmtDuration(untagged)} without a skill area (exercises with none, or deleted ones)</p>` : ''}`;
 }
 
 $('hPeriod').addEventListener('click', e => {

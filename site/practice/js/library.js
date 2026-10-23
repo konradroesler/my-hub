@@ -1,7 +1,7 @@
 // Exercise library list (SPEC §5.1): search, tag filter, archived toggle; deleting unused PDFs.
 import {doc, unusedPdfs, deletePdf} from './storage.js';
 import {tagChips} from './tags.js';
-import {emptyFilter, matchesFilter, isEmptyFilter, pruneFilter, filterChips, cycleTag} from './filter.js';
+import {emptyFilter, matchesFilter, isEmptyFilter, filterEditor, bindFilterEditor} from './filter.js';
 import {openForm} from './exercise-form.js';
 import {esc, fmtDuration, byName, plural} from './util.js';
 
@@ -15,17 +15,23 @@ export function matchesSearch(ex, words) {
 }
 
 export function renderLibrary() {
-	pruneFilter(filter, new Set(doc.tags.map(t => t.id)));
+	renderFilter();
+	renderList();
+}
+
+// Rendered only when the filter changes, so typing in its tag search isn't interrupted.
+function renderFilter() {
+	$('libFilter').innerHTML = filterEditor(filter);
+	$('libFilterClear').hidden = isEmptyFilter(filter);
+}
+
+function renderList() {
 	const words = $('libSearch').value.toLowerCase().split(/\s+/).filter(Boolean);
 	const showArchived = $('libArchived').checked;
 	const shown = doc.exercises
 		.filter(ex => (showArchived || !ex.archived) && matchesSearch(ex, words) && matchesFilter(ex, filter))
 		.sort(byName);
 
-	const active = filter.allOf.length + filter.anyOf.length + filter.noneOf.length;
-	$('libFilterCount').textContent = active ? `(${active})` : '';
-	$('libFilterChips').innerHTML = filterChips(filter);
-	$('libFilterClear').hidden = isEmptyFilter(filter);
 	const total = doc.exercises.length;
 	$('libCount').textContent = !total ? '' : shown.length === total ? total : `${shown.length} of ${total}`;
 
@@ -41,14 +47,9 @@ export function renderLibrary() {
 		|| `<p class="empty">${doc.exercises.length ? 'no exercises match' : 'no exercises yet'}</p>`;
 }
 
-$('libSearch').addEventListener('input', renderLibrary);
-$('libArchived').addEventListener('change', renderLibrary);
-$('libFilterChips').addEventListener('click', e => {
-	const b = e.target.closest('[data-filter-tag]');
-	if (!b) return;
-	cycleTag(filter, b.dataset.filterTag);
-	renderLibrary();
-});
+$('libSearch').addEventListener('input', renderList);
+$('libArchived').addEventListener('change', renderList);
+bindFilterEditor($('libFilter'), () => filter, renderLibrary);
 $('libFilterClear').addEventListener('click', () => {
 	Object.assign(filter, emptyFilter());
 	renderLibrary();

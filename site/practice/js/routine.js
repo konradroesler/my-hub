@@ -4,7 +4,7 @@
 // Every change is saved at once. Also start (via the session review), duplicate and delete.
 import {doc, persist, newId, now} from './storage.js';
 import {exerciseById, routineById, slotProblem, slotEstimate, routineDuration, fmtEstimate, candidates, identicalFilters} from './session.js';
-import {emptyFilter, filterChips, filterSummary, cycleTag, isValidSlotFilter} from './filter.js';
+import {emptyFilter, filterEditor, bindFilterEditor, filterSummary, isValidSlotFilter} from './filter.js';
 import {pickList} from './picker.js';
 import {esc, fmtDuration, fmtDate, parseDuration, plural} from './util.js';
 
@@ -129,7 +129,7 @@ function slotRow(s, i) {
 		// Candidate count, with a warning if there are none, or fewer than identical filters in the routine (SPEC §6.1).
 		const n = candidates(s.filter).length, same = identicalFilters(r, s);
 		name = `<span class="slotlabel">${s.label ? esc(s.label) : 'random exercise'}</span> <span class="tags inline-tags">${filterSummary(s.filter)}</span>`;
-		info = !n ? '<span class="badge warn">no matching exercises · skipped</span>'
+		info = !n ? `<span class="badge warn">${problem} · skipped</span>`
 			: n < same ? `<span class="badge warn">${plural(n, 'candidate')} for ${same} identical slots</span>`
 			: `<span class="badge">${plural(n, 'candidate')}</span>`;
 	}
@@ -169,10 +169,10 @@ function panelHtml() {
 	return `
 		<div class="slotpanel" data-panel-box>
 			<div class="group">${panel.slotId ? 'edit tag filter' : 'new tag filter slot'}</div>
-			<input type="text" data-panel="label" value="${esc(panel.label)}" placeholder="label (optional), e.g. Tone warm-up" aria-label="Slot label">
-			<div class="tags">${filterChips(panel.filter)}</div>
+			${filterEditor(panel.filter)}
 			<p class="hint">${isValidSlotFilter(panel.filter) ? `${plural(n, 'matching exercise')} (not archived)` : 'choose at least one <b>+</b> or <b>~</b> tag'}</p>
 			${panel.error ? `<p class="error">${esc(panel.error)}</p>` : ''}
+			<input type="text" data-panel="label" value="${esc(panel.label)}" placeholder="label (optional), e.g. Tone warm-up" aria-label="Slot label">
 			<div class="controls">
 				<button type="button" class="pill" data-panel="cancel">cancel</button>
 				<button type="button" class="pill lav" data-panel="apply">${panel.slotId ? 'apply' : 'add slot'}</button>
@@ -242,17 +242,11 @@ $('rtSlotsCard').addEventListener('click', e => {
 		panel = {mode: 'filter', slotId: null, filter: emptyFilter(), label: '', error: ''};
 		showError('');
 		renderSlots();
-		return $('rtFilterNew').querySelector('[data-panel="label"]').focus();
+		return $('rtFilterNew').querySelector('[data-filter-search]').focus();
 	}
 	if (!e.target.closest('[data-panel-box]') || !panel) return;
-	const tag = e.target.closest('[data-filter-tag]')?.dataset.filterTag;
 	const pickId = e.target.closest('[data-pick]')?.dataset.pick;
 	const act = e.target.closest('[data-panel]')?.dataset.panel;
-	if (tag && panel.mode === 'filter') {
-		cycleTag(panel.filter, tag);
-		panel.error = '';
-		return renderSlots();
-	}
 	// Fix slot: the filter slot becomes a fixed slot with the chosen exercise (SPEC §6.1, §4.4).
 	if (pickId && panel.mode === 'fix') {
 		const i = current.slots.findIndex(s => s.id === panel.slotId);
@@ -267,6 +261,12 @@ $('rtSlotsCard').addEventListener('click', e => {
 		return renderSlots();
 	}
 	if (act === 'apply') applyFilter();
+});
+
+// The panel's tag editor; changes stay in the panel until "add slot" or "apply".
+bindFilterEditor($('rtSlotsCard'), () => panel?.mode === 'filter' ? panel.filter : null, () => {
+	panel.error = '';
+	renderSlots();
 });
 
 function applyFilter() {

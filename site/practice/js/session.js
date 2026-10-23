@@ -2,7 +2,7 @@
 // sessions with their log entries (SPEC §4.6). No UI here; the player is player.js.
 import {doc, newId, now} from './storage.js';
 import {DELETED_EXERCISE} from './config.js';
-import {matchesFilter} from './filter.js';
+import {matchesFilter, isValidSlotFilter} from './filter.js';
 import {fmtDate, fmtDuration} from './util.js';
 
 /** @typedef {import('./types.js').Session} Session */
@@ -27,12 +27,12 @@ export function slotExercise(slot) {
 	return ex && !ex.archived ? ex : null;
 }
 
-/** Candidates of a filter: the non-archived exercises that match it (SPEC §6.1). @param {TagFilter} f */
-export const candidates = f => doc.exercises.filter(ex => !ex.archived && matchesFilter(ex, f));
+/** Candidates of a slot filter: the non-archived exercises that match it (SPEC §6.1); none if it has no + or ~ tag. @param {TagFilter} f */
+export const candidates = f => isValidSlotFilter(f) ? doc.exercises.filter(ex => !ex.archived && matchesFilter(ex, f)) : [];
 
 /** Why a slot can't be played, or '' if it can. @param {Slot} slot */
 export function slotProblem(slot) {
-	if (slot.kind === 'filter') return candidates(slot.filter).length ? '' : 'no matching exercises';
+	if (slot.kind === 'filter') return !isValidSlotFilter(slot.filter) ? 'filter needs a + or ~ tag' : candidates(slot.filter).length ? '' : 'no matching exercises';
 	const ex = exerciseById(slot.exerciseId);
 	return !ex ? 'exercise not found' : ex.archived ? 'archived' : '';
 }

@@ -12,7 +12,16 @@ Status of the work on [SPEC.md](SPEC.md), which is the source of truth. Update t
 | 4 | Practice log, writes from the player, history views | **done** (the player's log writes were done in step 3) |
 | 5 | Filter slots, session generation, review step (re-roll/swap), ad-hoc sessions (§6.3) | **done** |
 
-All steps of SPEC §9 are implemented. There are no open questions.
+All steps of SPEC §9 are implemented, and the tagging scheme of SPEC §11 replaced the user-made tags afterwards (see below). There are no open questions.
+
+### Done after step 5: the fixed tagging scheme (SPEC §11)
+
+- Tags are no longer stored or managed in the app: they come from `TAG_SCHEME` in `config.js` (skill area, material, level, instrument), with ids like `skill:time-rhythm`. The tags tab and view, inline tag creation in the exercise form, and the tag deletion rules are gone.
+- `data.practice` is now `schemaVersion: 2` without `tags`. `storage.js` migrates version 1 on load (old tags → scheme tags of the same name, others dropped) and saves it.
+- Chips are coloured by dimension. The exercise form picks tags grouped by dimension. The library filter and routine filter slots use a search-to-add filter editor: type part of a value or a dimension name ("level", "instrument"), pick a suggestion (Enter takes the first, arrow keys move through them), click a chip to switch + → ~ → −, × removes it.
+- History: "time per skill area" uses the skill area tags.
+- Tested against a throwaway server with a version 1 document (tone, technique, ear and a meta tag "book 1" in exercises and seven filter slots): migrated and saved, "book 1" dropped. Also the form picker, the library filter (search, Enter, arrow keys, switching, removing, the text search not resetting the tag search), a filter slot made by search (a filter with only "−" tags is rejected), the history chart; light and dark theme; 375px width without horizontal scroll.
+
 
 ### Done in step 3
 
@@ -51,15 +60,14 @@ practice/
 
 All modules are native ES modules in `js/`. They import each other with `./name.js` and share one level, so keep new modules there and don't nest folders. Most render with HTML template strings (escape with `esc()`) plus event delegation on static containers in `index.html`.
 
-- `index.html`: page shell. Tab nav, the "session in progress" banner (`#sessionBanner`), then one `<section class="view" id="view-<name>">` per view: `library`, `exercise` (detail), `routines`, `routine` (editor), `review` (session review and ad-hoc builder), `play` (player and summary), `history`, `tags`. The two modal dialogs sit outside `<main>`: the exercise form `<dialog id="exDialog">` and the log entry editor `<dialog id="logDialog">`.
+- `index.html`: page shell. Tab nav, the "session in progress" banner (`#sessionBanner`), then one `<section class="view" id="view-<name>">` per view: `library`, `exercise` (detail), `routines`, `routine` (editor), `review` (session review and ad-hoc builder), `play` (player and summary), `history`. The two modal dialogs sit outside `<main>`: the exercise form `<dialog id="exDialog">` and the log entry editor `<dialog id="logDialog">`.
 - Each view's cards are labelled with what they contain:
-  - library: a "search" card (search, tag filter, archived toggle), then an "exercises <count>" card with the list and the "+ new exercise" button, then the "delete unused PDFs…" button
+  - library: a "search" card (search, tags: the filter editor, archived toggle), then an "exercises <count>" card with the list and the "+ new exercise" button, then the "delete unused PDFs…" button
   - routines: a "routines <count>" card with the list and the "build a session" and "+ new routine" buttons
   - routine: a card with name, description and actions, then an "exercises <count>" card with the slots, the total, "add an exercise" and "add a tag filter slot"
-  - tags: a "new tag" card, then a "tags <count>" card
   - history: "sessions <count>", then "time per skill" (with the period switch), then "neglected"
-- `js/script.js`: router. The URL hash picks the route: `#library`, `#exercise/<id>`, `#routines`, `#routine/<id>`, `#review/<routine-id>`, `#adhoc`, `#play/<session-id>`, `#history`, `#tags`. Each route names a view, the tab to highlight and a render function. A render function may return a `leave()` handler, which runs before the next route renders (used to revoke PDF object URLs and to pause the player). After each render the banner is updated. Views with an id in the route scroll to the top on every render. To add a view, add a section and a `ROUTES` entry. To re-render the current view in place, dispatch a `hashchange` event.
-- `js/config.js`: constants. `STORE_KEY`, `SCHEMA_VERSION`, `ATTACHMENT_NAME`, `PDF_TYPE`; `TAG_COLORS` (tint names); `DEFAULT_DURATION_SEC` (5 min, prefilled in the new-exercise form); `DELETED_EXERCISE` (placeholder text); `CHECKPOINT_SEC` (15 s, how often a running session is saved).
+- `js/script.js`: router. The URL hash picks the route: `#library`, `#exercise/<id>`, `#routines`, `#routine/<id>`, `#review/<routine-id>`, `#adhoc`, `#play/<session-id>`, `#history`. Each route names a view, the tab to highlight and a render function. A render function may return a `leave()` handler, which runs before the next route renders (used to revoke PDF object URLs and to pause the player). After each render the banner is updated. Views with an id in the route scroll to the top on every render. To add a view, add a section and a `ROUTES` entry. To re-render the current view in place, dispatch a `hashchange` event.
+- `js/config.js`: constants. `STORE_KEY`, `SCHEMA_VERSION` (2), `ATTACHMENT_NAME`, `PDF_TYPE`; `TAG_SCHEME` (the tagging scheme: dimensions with id, name, chip tint and values; add values, don't rename them, since ids are derived from them); `DEFAULT_DURATION_SEC` (5 min, prefilled in the new-exercise form); `DELETED_EXERCISE` (placeholder text); `CHECKPOINT_SEC` (15 s, how often a running session is saved).
 - `js/types.js`: JSDoc typedefs for SPEC §4. Import with `/** @typedef {import('./types.js').Exercise} Exercise */`.
 - `js/storage.js`: the only persistence layer (top-level `await`).
   - `doc` and `persist()`. `await persist()` resolves to `true` once written and `false` if not.
@@ -68,9 +76,9 @@ All modules are native ES modules in `js/`. They import each other with `./name.
   - `unusedPdfs()`: `practice-…` files that no exercise refers to, neither in `data.json` as it is now on the hub nor in `doc`.
   - Failed attachment calls show "hub offline". Only a successful `persist()` hides the notice again.
 - `js/util.js`: `esc`, `fmtDuration` (330 → "5:30", 3930 → "1:05:30"), `parseDuration` ("5:30" → 330, "5" → 300, "1:05:30" → 3930, "" → null, else NaN), `fmtDate`, `fmtDateTime`, `fmtDayTime` ("Fri 14:57"), `startOfDay`, `daysBetween` (calendar days, local time), `byName`, `plural`, `list`.
-- `js/tags.js`: `tagById`, `tagByName` (case-insensitive), `sortedTags` (skill tags first), `tagClass`, `tagChips`, and `createTag` (validates; not persisted). Also the tag management view `renderTags()`: create, rename, cycle colour, change kind, delete, with usage counts per tag (exercises and routines). Errors from adding a tag show in the "new tag" card; errors from renaming or deleting show in the list card.
-- `js/filter.js`: TagFilter logic. `matchesFilter` (allOf/anyOf/noneOf), `emptyFilter`, `isEmptyFilter`, `isValidSlotFilter` (a routine slot's filter needs at least one allOf/anyOf tag; the library filter has no such rule), `pruneFilter`, a chip editor (`filterChips`, `cycleTag`: each click cycles a tag through off → must have → any of → must not have), and read-only chips of a filter's tags (`filterSummary`, e.g. "+tone −book 1"). Used by the library filter and by routine filter slots.
-- `js/library.js`: list view `renderLibrary()`. Free-text search (`matchesSearch`: every word must appear in the name, description or a focus point; also used by the routine editor), the tag filter, a show-archived toggle; rows show tags, duration and a PDF count. Filter state is in memory only.
+- `js/tags.js`: the tags of `TAG_SCHEME`: `TAGS` (all, in scheme order), `DIMENSIONS`, `tagById` (undefined for ids not in the scheme), `dimensionOf`, `tagClass` (the dimension's tint), `sortTags(ids)`, `tagChips(ids)`, `searchTags(query)` (every word in the value or dimension name).
+- `js/filter.js`: TagFilter logic. `matchesFilter` (allOf/anyOf/noneOf), `emptyFilter`, `isEmptyFilter`, `isValidSlotFilter` (a routine slot's filter needs at least one allOf/anyOf tag; the library filter has no such rule), read-only chips of a filter's tags (`filterSummary`, e.g. "+tone −advanced"), and the filter editor: `filterEditor(f)` renders it, `bindFilterEditor(root, getFilter, onChange)` wires it once with delegated events (suggestions update while typing without re-rendering; after a change `onChange` re-renders and the search box gets the focus back). Used by the library filter and by routine filter slots.
+- `js/library.js`: list view `renderLibrary()` = `renderFilter()` + `renderList()` (the text search and the archived toggle re-render only the list). Free-text search (`matchesSearch`: every word must appear in the name, description or a focus point; also used by the routine editor), the tag filter, a show-archived toggle; rows show tags, duration and a PDF count. Filter state is in memory only.
 - `js/exercise.js`: detail view `renderExercise(id)`. It shows description, then focus points, then duration and tempo, the embedded PDFs, and the history. Also "practise this now", archive/unarchive and the deletion rules (SPEC §5.3).
 - `js/pdfs.js`: `showPdfs(el, attachments)` fills `el` with embedded PDF viewers and returns a function that revokes their object URLs. Used by the exercise detail and the player.
 - `js/session.js`: the session model, no UI.
@@ -97,7 +105,7 @@ All modules are native ES modules in `js/`. They import each other with `./name.
 - `js/log-entry.js`: the log entry editor `openEntry(entry, onChange)`, a modal dialog like the exercise form (cancel, backdrop, Escape and navigation close it without saving). Saves or deletes the entry, persists, then calls `onChange` so the caller re-renders its part.
 - `js/history.js`: the history view `renderHistory()`, and `showSession(id)` (opens it with that session expanded and scrolled into view). UI state (expanded sessions, page size, period, custom dates) is in memory only.
   - Sessions: newest first, 20 at a time ("show more"). Each is a `<details>`; its items are paired with their log entries by `sessionEntries()` (entries don't name their item, so they're matched in order by exercise; leftovers are listed at the end).
-  - Time per skill: `periodRange()` gives the time range; bars are drawn with plain HTML (one series in `--chart-line`, value at the bar tip, 4px rounded end, hover tooltip per row). Every skill tag is listed, also with 0:00.
+  - Time per skill: `periodRange()` gives the time range; bars are drawn with plain HTML (one series in `--chart-line`, value at the bar tip, 4px rounded end, hover tooltip per row). Every skill area tag is listed, also with 0:00.
   - Neglected: first 8, "show all".
 - `style.css`: all app styles. Colors come only from `../theme.css`.
 
@@ -125,12 +133,10 @@ The applet is listed in the hub launcher (`../index.html`, tint `rose`).
 
 ## Decisions (not fixed by SPEC; revisit if wanted)
 
-- `Tag.color` stores a tint *name* from `TAG_COLORS` (e.g. `"sage"`), not a CSS colour, so tags follow the light/dark theme. Unknown values show as a neutral chip.
-- Removing a deleted tag from exercises updates their `updatedAt`. Renaming a tag touches only the tag.
 - Seconds above 59 are accepted in the duration input (0 min 90 s = 1:30). Only the total matters.
 - An attachment label cleared to empty falls back to the file name.
 - The edit form uses the same modal as the create form. Reloading or closing the page with unsaved changes asks first (`beforeunload`).
-- A tag deletion that is blocked by a routine filter, and an exercise deletion that is blocked while the exercise is already archived, show an inline message. An exercise deletion that is blocked otherwise asks, with `confirm()`, whether to archive instead.
+- An exercise deletion that is blocked while the exercise is already archived shows an inline message. An exercise deletion that is blocked otherwise asks, with `confirm()`, whether to archive instead.
 
 Step 3:
 
@@ -154,7 +160,7 @@ Step 4:
 
 - **Times in the history come from the log entries**, so edited durations count: a session's total is the sum of its entries. The session's items keep the time the player recorded (the session is a snapshot), and the expanded session shows each item's entry time where it has one. Editing an entry's duration doesn't change the item.
 - **Periods are rolling and include today**: "last 7 days" and "last 30 days" rather than calendar week and month (a calendar week would be nearly empty on a Monday). Custom: two dates, both inclusive, in local time. The period is chosen by when an entry started.
-- Time per skill tag uses each exercise's **current** tags. All skill tags are shown, sorted by time, including those with no time (that shows what's being skipped). Time without any skill tag (untagged or deleted exercises) is one hint line under the bars, not a bar. The summary line shows the period's total; the bars can add up to more, since an exercise with several skill tags counts towards each.
+- Time per skill area uses each exercise's **current** tags. All skill area tags are shown, sorted by time, including those with no time (that shows what's being skipped). Time without any skill tag (untagged or deleted exercises) is one hint line under the bars, not a bar. The summary line shows the period's total; the bars can add up to more, since an exercise with several skill tags counts towards each.
 - Sessions in the list are titled by their stored name (routine or exercise name plus the creation date), with weekday and start time, status counts ("2 done · 1 incomplete · 1 not played"), and a badge for stopped or in-progress sessions. Unresolved items aren't listed. An item gets "+ note / bpm" (or "edit") only if it has a log entry, i.e. it was played for more than 0 s.
 - Neglected: "today", "yesterday", "n days ago" in calendar days; never practised ones ("never", in the error colour) first, then the longest ago; ties by name. Archived exercises are left out (SPEC §8.2).
 - The log entry editor takes the duration as one `m:ss` (or `h:mm:ss`) field like the routine slots, not the exercise form's minutes and seconds fields. BPM reached doesn't change the exercise's `currentBpm`, which stays manual (SPEC §4.3).
@@ -170,6 +176,16 @@ Step 5:
 - Filter slot labels are optional; without one the slot shows as "random exercise". In the review, a filter-derived item shows the exercise with the slot's label (or "from") and filter chips below it.
 - Review: swap offers any non-archived exercise, not just the filter's candidates (SPEC: "a specific exercise"), and also fills unresolved items. Re-roll and swap reset the planned duration to the slot's rule unless it was edited in the review. An empty duration resets it too. "↻ generate again" regenerates everything and drops the changes. Items keep the slot order; reordering is only offered in the ad-hoc builder.
 - Ad-hoc builder: reached from "build a session" on the routine list (`#adhoc`). Adding is only possible here, not in a routine's review (SPEC §6.2 lists only re-roll, swap, durations and remove). "Save as routine" asks for a name (`prompt()`), makes fixed slots in the session's order (a duration that differs from the exercise's default becomes an override) and leaves the draft as it is, still ad hoc (`routineId` stays null when started).
+
+Tagging scheme:
+
+- **Tag ids are readable strings** ("skill:tone"), derived from the scheme, instead of UUIDs: tags aren't stored entities any more, and readable ids keep `data.json` understandable. Adding values is safe; renaming one changes its id, and exercises lose it (unknown ids are ignored and dropped when the exercise is saved).
+- **Migration by name only**: an old tag becomes the scheme tag with the same name, ignoring case; anything else is dropped (the user's real data had one test tag). A filter slot left without + or ~ tags shows "filter needs a + or ~ tag · skipped" (candidates of such a filter are none).
+- **One colour per dimension** (skill area sage, material lavender, level peach, instrument sky) instead of per tag, so a chip's dimension is visible at a glance. Within a dimension, values keep the order of the scheme (beginner → advanced; "general" first among instruments).
+- **Instruments**: general, flute, clarinet, saxophone, trumpet, trombone, violin, cello, piano, guitar, bass, drums, voice.
+- **Search-based filter editor in routine filter slots too**, not only in the library (the user asked for the library): the same ~30 tags would otherwise clutter the slot panel, and both edit the same kind of filter. The exercise form keeps visible chips grouped by dimension, since there every tag is a choice to make.
+- Suggestions: at most 14 (a whole dimension fits), with "n more · keep typing" beyond that. A tag added by search starts as "must have"; clicking it switches + → ~ → − and back to +; × removes it. In a slot panel, the filter's tags come first and the optional label after them, since the tags are what the slot needs.
+- The old route `#tags` falls back to the library.
 
 ## Open questions (flag to the user, don't invent)
 

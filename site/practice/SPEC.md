@@ -25,7 +25,7 @@ The app has a single user, and there are no accounts.
 | Term | Meaning |
 |---|---|
 | **Exercise** | A single practice item: what to play, how long, and what to focus on. |
-| **Tag** | A label attached to exercises. It is either a *skill* tag (what the exercise trains) or a *meta* tag (other properties). |
+| **Tag** | A label attached to exercises: one value of one dimension of the fixed tagging scheme (§11), e.g. *skill area: tone* or *instrument: flute*. |
 | **Routine** | A reusable plan: an ordered list of *slots*. |
 | **Slot** | One position in a routine. It holds either a fixed exercise or a tag filter, plus an optional duration. |
 | **Template** | Informal name for a routine whose slots are all filters. It is not a separate type. |
@@ -120,8 +120,7 @@ The shapes below are written as JSDoc-style types in TypeScript notation for rea
 
 ```ts
 type DataDocument = {
-  schemaVersion: 1;
-  tags: Tag[];
+  schemaVersion: 2;
   exercises: Exercise[];
   routines: Routine[];
   sessions: Session[];
@@ -129,30 +128,31 @@ type DataDocument = {
 };
 ```
 
-An empty document has `schemaVersion: 1` and empty arrays.
+An empty document has `schemaVersion: 2` and empty arrays.
+
+**Version 1** also had `tags: Tag[]`, user-made tags with UUIDs. On load, a version 1 document is migrated and saved: each old tag id in exercises and routine filters is replaced by the id of the scheme tag (§11) with the same name, ignoring case, and dropped if there is none; `tags` is removed. A filter slot left without an `allOf`/`anyOf` tag can't be played until it is edited (§6.1).
 
 **Conventions:**
-- **IDs:** every entity has an `id`, which is a UUID v4 string from `crypto.randomUUID()`. IDs never change and are never reused.
+- **IDs:** every entity has an `id`, which is a UUID v4 string from `crypto.randomUUID()`. IDs never change and are never reused. Tags are the exception (§4.2).
 - **Timestamps:** ISO 8601 strings in UTC, e.g. `"2026-10-20T14:57:00Z"`.
 - **Durations:** integers in **seconds**.
 - **Tempo:** integers in BPM.
 
 ### 4.2 Tag
 
+Tags are **not stored**. They are fixed by the tagging scheme (§11), which the app defines as constants (`TAG_SCHEME` in `config.js`). There is no way to create, rename or delete tags in the app.
+
 ```ts
 type Tag = {
-  id: string;
-  name: string;            // unique, case-insensitive
-  kind: "skill" | "meta";  // skill = what is trained (tone, technique, intonation, tempo, time, ear…)
-                           // meta  = other properties (difficulty, key, source book, style…)
-  color?: string;          // optional display colour
-  createdAt: string;
-  updatedAt: string;
+  id: string;              // "<dimension>:<value as a slug>", e.g. "skill:time-rhythm", "instrument:flute"
+  name: string;            // the value, e.g. "time/rhythm"
+  dimension: "skill" | "material" | "level" | "instrument";
 };
 ```
 
-- Exercises reference tags **by id**. Renaming a tag therefore MUST NOT require touching exercises or routines.
-- Routine filters MAY use tags of either kind. The UI SHOULD put skill tags first when building filters.
+- Exercises and routine filters reference tags **by id**. An id never changes, so a value of the scheme may be added but not renamed.
+- An id that isn't in the scheme is ignored wherever tags are shown or matched, and dropped when the exercise is next saved.
+- Tags are listed in scheme order: by dimension (skill area first), then as listed in §11. Routine filters MAY use tags of any dimension.
 
 ### 4.3 Exercise
 
@@ -162,7 +162,7 @@ type Exercise = {
   name: string;
   description: string;            // free text: what to play and how
   focusOn: string[];              // short bullet points shown large during practice; ideally 1–5
-  tagIds: string[];               // references Tag.id; may be empty
+  tagIds: string[];               // references Tag.id; any number per dimension; may be empty
   attachments: Attachment[];      // 0..n, PDF only
   nextAttachmentNumber: number;   // starts at 1; see §3.2
   defaultDurationSec: number;     // > 0; used when a routine slot doesn't override it
@@ -277,14 +277,14 @@ A log entry MUST be written whenever an item ends with `actualDurationSec > 0`, 
 ## 5. Exercise library
 
 ### 5.1 Features
-- **List view.** Show name, tags (as coloured chips), default duration, and whether a PDF is attached. Archived exercises are hidden unless a toggle is on.
-- **Filter and search.** Free-text search over name, description, and focusOn. A tag filter uses the same `allOf/anyOf/noneOf` semantics as routine slots.
+- **List view.** Show name, tags (as chips coloured by dimension), default duration, and whether a PDF is attached. Archived exercises are hidden unless a toggle is on.
+- **Filter and search.** Free-text search over name, description, and focusOn. A tag filter uses the same `allOf/anyOf/noneOf` semantics as routine slots. Tags are added to the filter by searching (by value or dimension name), not picked from a list of all tags, so they don't clutter the page; the filter shows only the tags it uses. Routine filter slots (§6.1) use the same editor.
 - **Detail view.** Show all fields, the attached PDFs (embedded with the browser's PDF viewer, e.g. via `<iframe>` or `<embed>`), the tempo info, and a per-exercise practice history (§8).
 - **Create and edit form.** Fields:
   - name (required)
   - description
   - focusOn (an editable list)
-  - tags (multi-select, with "create new tag" inline)
+  - tags (multi-select from the scheme, grouped by dimension; several per dimension)
   - default duration (required; input as minutes and seconds)
   - tempo (optional group of three BPM fields)
   - PDF attachments (`<input type="file" accept="application/pdf" multiple>`; set a label for each; remove)
@@ -302,12 +302,10 @@ A log entry MUST be written whenever an item ends with `actualDurationSec > 0`, 
 
 ### 5.3 Deletion rules
 - **Exercise.** Hard deletion is allowed only if no routine slot and no log entry references it. Otherwise the UI MUST offer **archive** instead and list the referencing routines. A hard delete also deletes the exercise's attachment files, following the order in §3.4. Sessions don't block deletion; their items keep the id and show a placeholder (§4.5).
-- **Tag.** Deleting a tag removes it from all exercises. If any routine filter references the tag, deletion MUST be blocked and the referencing routines listed.
 - **Attachment.** Removing an attachment from an exercise deletes its file, following the order in §3.4.
 
-### 5.4 Tag management
-- A screen to create, rename, recolour, change the kind of, and delete tags.
-- It shows each tag's usage count.
+### 5.4 Tags
+There is no tag management screen: the tags are fixed by the tagging scheme (§11).
 
 ---
 
@@ -394,9 +392,9 @@ Log entries are written as described in §4.6 and §7.5.
 ### 8.2 Views
 - **History list:** past sessions with date, routine name, total time, and completed/incomplete counts. A session can be expanded to show its items and notes.
 - **Per-exercise history:** dates, durations, BPM over time (a simple line chart drawn with SVG or canvas when BPM data exists), and notes.
-- **Time per skill tag** over a selectable period (week / month / custom). If an exercise has several skill tags, its time counts towards each of them.
+- **Time per skill area** (the *skill area* tags of §11) over a selectable period (week / month / custom). If an exercise has several skill area tags, its time counts towards each of them.
 - **Neglected:** non-archived exercises sorted by days since last practised. Never-practised exercises come first.
-- **Deleted exercises:** log entries and session items whose exercise no longer exists are shown with the placeholder "This exercise has been deleted." Their time counts towards no skill tag.
+- **Deleted exercises:** log entries and session items whose exercise no longer exists are shown with the placeholder "This exercise has been deleted." Their time counts towards no skill area.
 
 ### 8.3 Editing
 Log entries can be edited (note, BPM reached, duration) and deleted. This is where notes and BPM get added after a session.
@@ -422,3 +420,20 @@ Log entries can be edited (note, BPM reached, duration) and deleted. This is whe
 - Repetitions within an item (e.g. "3 × 2 min")
 - Import or export formats other than the native `data.json`
 - Settings UI (defaults are constants in a config module)
+
+---
+
+## 11. Tagging scheme
+ 
+An exercise can carry several tags per dimension.
+ 
+| Dimension | Values |
+|---|---|
+| **Skill area** | technique, tone, intonation, time/rhythm, harmony, ear, vocabulary, improvisation, reading |
+| **Material** | scale, arpeggio, guide tones, enclosure, digital pattern, approach notes, interval study, long tones, rhythmic figure |
+| **Level** | beginner, intermediate, advanced |
+| **Instrument** | general, or specific (e.g. flute, saxophone, piano, guitar, bass) |
+
+- The dimension ids are `skill`, `material`, `level` and `instrument`; a tag's id is the dimension id plus the value as a slug (§4.2).
+- Instruments in the app: general, flute, clarinet, saxophone, trumpet, trombone, violin, cello, piano, guitar, bass, drums, voice. More can be added in `config.js`.
+- Each dimension has one chip colour: skill area sage, material lavender, level peach, instrument sky.

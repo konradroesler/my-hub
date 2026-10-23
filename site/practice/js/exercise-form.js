@@ -6,7 +6,7 @@
 // without saving deletes the PDFs uploaded during this edit (best effort).
 import {doc, persist, newId, now, attachmentName, isPdf, uploadPdf, deletePdf} from './storage.js';
 import {DEFAULT_DURATION_SEC} from './config.js';
-import {sortedTags, tagClass, tagById, tagByName, createTag} from './tags.js';
+import {TAGS, DIMENSIONS, tagClass, tagById} from './tags.js';
 import {esc} from './util.js';
 
 /** @typedef {import('./types.js').Exercise} Exercise */
@@ -37,7 +37,6 @@ export function openForm(id) {
 	$('fStart').value = d.tempo?.startBpm ?? '';
 	$('fTarget').value = d.tempo?.targetBpm ?? '';
 	$('fCurrent').value = d.tempo?.currentBpm ?? '';
-	$('fTagName').value = '';
 	renderFocus();
 	renderTagPicker();
 	renderAtts();
@@ -110,10 +109,15 @@ $('fFocusAdd').addEventListener('click', () => {
 });
 
 // --- tags -------------------------------------------------------------------
+// The tags of the fixed scheme (SPEC §11), one group per dimension; several per dimension are fine.
 function renderTagPicker() {
-	$('fTags').innerHTML = sortedTags().map(t => `
-		<button type="button" class="tag pick ${tagClass(t)}" data-tag="${t.id}" aria-pressed="${F.draft.tagIds.includes(t.id)}" title="${t.kind}">${esc(t.name)}</button>`).join('')
-		|| '<span class="hint">no tags yet</span>';
+	$('fTags').innerHTML = DIMENSIONS.map(d => `
+		<div class="tagdim">
+			<span class="group">${d.name}</span>
+			<div class="tags">${TAGS.filter(t => t.dimension === d.id).map(t => `
+				<button type="button" class="tag pick ${tagClass(t)}" data-tag="${t.id}" aria-pressed="${F.draft.tagIds.includes(t.id)}">${esc(t.name)}</button>`).join('')}
+			</div>
+		</div>`).join('');
 }
 
 $('fTags').addEventListener('click', e => {
@@ -124,28 +128,6 @@ $('fTags').addEventListener('click', e => {
 	else ids.push(id);
 	F.dirty = true;
 	renderTagPicker();
-});
-
-// Inline "create new tag": picks the existing tag if the name is taken (case-insensitive).
-function addTag() {
-	let tag = tagByName($('fTagName').value);
-	if (!tag) {
-		try {tag = createTag($('fTagName').value, $('fTagKind').value);}
-		catch (err) {return showErrors([err.message]);}
-		persist();
-	}
-	if (!F.draft.tagIds.includes(tag.id)) F.draft.tagIds.push(tag.id);
-	$('fTagName').value = '';
-	F.dirty = true;
-	showErrors([]);
-	renderTagPicker();
-}
-
-$('fTagAdd').addEventListener('click', addTag);
-$('fTagName').addEventListener('keydown', e => {
-	if (e.key !== 'Enter') return;
-	e.preventDefault();
-	addTag();
 });
 
 // --- attachments ------------------------------------------------------------
@@ -238,7 +220,7 @@ $('exForm').addEventListener('submit', async e => {
 		name,
 		description: $('fDesc').value.trim(),
 		focusOn: d.focusOn.map(s => s.trim()).filter(Boolean),
-		tagIds: d.tagIds.filter(tagById),
+		tagIds: d.tagIds.filter(tagById),  // drops ids that are no longer in the scheme
 		defaultDurationSec: min * 60 + sec,
 		tempo: Object.values(bpm).every(v => v === null) ? null : bpm,
 		updatedAt: t,
