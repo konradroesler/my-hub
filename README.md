@@ -5,22 +5,6 @@ This serves everything in `public/` and stores your state in `data/data.json` th
 
 It binds to `127.0.0.1`, so nothing on your Wi-Fi network can reach it directly. Only Tailscale (next steps) exposes it, and only to your devices.
 
-In your page, loading and saving are then just:
-
-```js
-async function load() {
-  return (await fetch("/api/data")).json();
-}
-
-async function save(data) {
-  await fetch("/api/data", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
-}
-```
-
 ## 2. NixOS configuration
 
 ```nix
