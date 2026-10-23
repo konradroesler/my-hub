@@ -393,13 +393,7 @@ Log entries can be edited (note, BPM reached, duration) and deleted. This is whe
 
 ---
 
-## 9. Testing
-
-To be determined.
-
----
-
-## 10. Suggested implementation order
+## 9. Suggested implementation order
 
 1. The applet skeleton from `site/template.html`, an optional `storage.js` wrapper over the `base.js` helpers (§3.3), and the JSDoc data types. The server already exists.
 2. Tags and exercise CRUD: library list, detail view, form, PDF attachments.
@@ -409,7 +403,7 @@ To be determined.
 
 ---
 
-## 11. Out of scope
+## 10. Out of scope
 
 - User accounts, multi-user, sync
 - Attachment types other than PDF (no audio or images)
