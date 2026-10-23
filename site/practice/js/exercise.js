@@ -1,14 +1,15 @@
-// Exercise detail view (SPEC §5.1), archive and deletion (SPEC §5.3).
-import {doc, persist, now, pdfUrl, deletePdf} from './storage.js';
+// Exercise detail view (SPEC §5.1), "practise this now", archive and deletion (SPEC §5.3).
+import {doc, persist, now, deletePdf} from './storage.js';
 import {tagChips} from './tags.js';
 import {exerciseHistory, mountHistory} from './exercise-history.js';
 import {openForm} from './exercise-form.js';
+import {showPdfs} from './pdfs.js';
+import {exerciseById, adHocSession} from './session.js';
+import {startSession} from './player.js';
 import {esc, fmtDuration, fmtDate, plural, list} from './util.js';
 
-export const exerciseById = id => doc.exercises.find(ex => ex.id === id);
-
-// Object URLs of the PDFs shown; revoked when leaving the view.
-let urls = [];
+// Revokes the object URLs of the PDFs shown; runs when leaving the view.
+let dropPdfs = null;
 let current = null;
 
 /** Renders the detail of exercise `id`. Returns the view's leave() handler. */
@@ -39,12 +40,14 @@ export function renderExercise(id) {
 		<p class="stamp">created ${fmtDate(ex.createdAt)} · updated ${fmtDate(ex.updatedAt)}</p>
 		<p class="error" id="exError" hidden></p>
 		<div class="controls">
+			<button class="pill sage" data-act="practise">▶ practise this now</button>
 			<button class="pill lav" data-act="edit">edit</button>
 			<button class="pill" data-act="archive">${ex.archived ? 'unarchive' : 'archive'}</button>
 			<button class="pill rose" data-act="delete">delete</button>
 		</div>`;
 
-	renderPdfs(ex);
+	$('exPdfs').hidden = !ex.attachments.length;
+	dropPdfs = showPdfs($('exPdfList'), ex.attachments);
 	$('exHistory').hidden = false;
 	$('exHistoryBody').innerHTML = exerciseHistory(ex);
 	mountHistory($('exHistoryBody'));
@@ -52,37 +55,16 @@ export function renderExercise(id) {
 }
 
 function leave() {
-	urls.forEach(URL.revokeObjectURL);
-	urls = [];
+	dropPdfs?.();
+	dropPdfs = null;
 	current = null;
-}
-
-// Each PDF is fetched through storage.js and shown with the browser's PDF viewer.
-function renderPdfs(ex) {
-	$('exPdfs').hidden = !ex.attachments.length;
-	$('exPdfList').innerHTML = ex.attachments.map((a, i) => `
-		<figure class="pdf">
-			<figcaption><span>${esc(a.label)}</span><a hidden target="_blank" rel="noopener" data-pdf-link="${i}">open ↗</a></figcaption>
-			<iframe title="${esc(a.label)}" data-pdf="${i}"></iframe>
-		</figure>`).join('');
-	ex.attachments.forEach(async (a, i) => {
-		let url;
-		try {url = await pdfUrl(a.fileName);}
-		catch {
-			if (current === ex) $('exPdfList').querySelector(`[data-pdf="${i}"]`).replaceWith(Object.assign(document.createElement('p'), {className: 'empty', textContent: "couldn't load this PDF"}));
-			return;
-		}
-		if (current !== ex) return URL.revokeObjectURL(url);  // left the view meanwhile
-		urls.push(url);
-		$('exPdfList').querySelector(`[data-pdf="${i}"]`).src = url;
-		Object.assign($('exPdfList').querySelector(`[data-pdf-link="${i}"]`), {href: url, hidden: false});
-	});
 }
 
 $('exDetail').addEventListener('click', e => {
 	const b = e.target.closest('button[data-act]');
 	if (!b || !current) return;
 	const ex = current;
+	if (b.dataset.act === 'practise') startSession(adHocSession([ex]));
 	if (b.dataset.act === 'edit') openForm(ex.id);
 	if (b.dataset.act === 'archive') setArchived(ex, !ex.archived);
 	if (b.dataset.act === 'delete') deleteExercise(ex);

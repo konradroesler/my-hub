@@ -119,7 +119,7 @@
  * @typedef {object} LogEntry
  * @property {string} id
  * @property {string} exerciseId
- * @property {string | null} sessionId  null if practised standalone from the library
+ * @property {string} sessionId  the session it was practised in ("practise this now" creates one too)
  * @property {string} startedAt
  * @property {number} durationSec  actual time spent, > 0
  * @property {number | null} bpmReached  added afterwards, in the log view

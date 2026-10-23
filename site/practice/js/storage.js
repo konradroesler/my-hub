@@ -15,8 +15,8 @@ export const emptyDocument = () => ({schemaVersion: SCHEMA_VERSION, tags: [], ex
 export const [doc, persist] = await store(STORE_KEY, emptyDocument());
 
 export const newId = () => crypto.randomUUID();
-// ISO 8601 UTC without milliseconds, e.g. "2026-10-20T14:57:00Z"
-export const now = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+// ISO 8601 UTC without milliseconds, e.g. "2026-10-20T14:57:00Z"; of `ms` (a Date.now() value) if given
+export const now = (ms = Date.now()) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z');
 
 // --- attachments ------------------------------------------------------------
 // Write order (SPEC §3.4): upload files before saving doc; save doc before deleting files.

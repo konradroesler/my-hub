@@ -8,8 +8,8 @@ import {esc, fmtDuration, byName, plural} from './util.js';
 // UI state only; not persisted.
 const filter = emptyFilter();
 
-// Every search word must appear in the name, description or a focus point.
-function matchesSearch(ex, words) {
+// Every search word (lower case) must appear in the name, description or a focus point.
+export function matchesSearch(ex, words) {
 	const text = [ex.name, ex.description, ...ex.focusOn].join('\n').toLowerCase();
 	return words.every(w => text.includes(w));
 }

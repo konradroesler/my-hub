@@ -18,3 +18,6 @@ export const DEFAULT_DURATION_SEC = 5 * 60;
 
 // Shown instead of a session item's exercise when that exercise was hard-deleted later (SPEC §4.5).
 export const DELETED_EXERCISE = 'This exercise has been deleted.';
+
+// While a session runs, its progress is saved this often, so a page reload loses at most this much (SPEC §7.4).
+export const CHECKPOINT_SEC = 15;

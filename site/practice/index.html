@@ -27,6 +27,9 @@
 			<a href="#tags">tags</a>
 		</nav>
 
+		<!-- session in progress; shown above every view but the player (player.js) -->
+		<div class="card banner" id="sessionBanner" hidden></div>
+
 		<!-- one section per view; js/script.js shows the one the URL hash routes to -->
 
 		<!-- library: exercise list -->
@@ -63,10 +66,46 @@
 			</div>
 		</section>
 
+		<!-- routine list -->
 		<section class="view" id="view-routines" hidden>
 			<div class="card">
-				<div class="group">routines</div>
-				<p class="empty" id="routinesEmpty"></p>
+				<div class="titlerow">
+					<div class="group">routines <span class="count" id="routineCount"></span></div>
+					<button class="pill lav" id="routineNew">+ new routine</button>
+				</div>
+				<div id="routineList"></div>
+			</div>
+		</section>
+
+		<!-- routine editor -->
+		<section class="view" id="view-routine" hidden>
+			<div class="card" id="rtDetail"></div>
+			<div class="card" id="rtSlotsCard">
+				<div class="titlerow">
+					<div class="group">exercises <span class="count" id="rtCount"></span></div>
+					<span id="rtTotal"></span>
+				</div>
+				<div id="rtSlots"></div>
+				<p class="hint" id="rtDurHint">duration: m:ss, or empty for the exercise's default</p>
+				<p class="error" id="rtError" hidden></p>
+				<div class="group sub">add an exercise</div>
+				<input type="search" id="rtSearch" placeholder="name, description, focus…" aria-label="Search exercises to add">
+				<p class="hint" id="rtAdded" aria-live="polite"></p>
+				<div class="picklist" id="rtPick"></div>
+			</div>
+		</section>
+
+		<!-- session preview before starting -->
+		<section class="view" id="view-review" hidden>
+			<div class="card" id="rvMain"></div>
+		</section>
+
+		<!-- player, and the summary of a finished session -->
+		<section class="view" id="view-play" hidden>
+			<div class="card player" id="plMain"></div>
+			<div class="card" id="plPdfs" hidden>
+				<div class="group">PDFs</div>
+				<div id="plPdfList"></div>
 			</div>
 		</section>
 

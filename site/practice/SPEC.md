@@ -261,7 +261,7 @@ type SessionItem = {
 type LogEntry = {
   id: string;
   exerciseId: string;
-  sessionId: string | null;       // null if practised standalone from the library
+  sessionId: string;              // the session it was practised in ("practise this now" creates one too, §5.1)
   startedAt: string;
   durationSec: number;            // actual time spent, > 0
   bpmReached: number | null;      // can only be added afterwards, in the log view
@@ -289,7 +289,7 @@ A log entry MUST be written whenever an item ends with `actualDurationSec > 0`, 
   - PDF attachments (`<input type="file" accept="application/pdf" multiple>`; set a label for each; remove)
 
   The form (create and edit) is a modal dialog over the current page, which is dimmed behind a translucent backdrop. Cancel, a click outside the dialog, or Escape closes it and discards unsaved changes; the backdrop makes leaving the form a deliberate action. A new exercise's `id` is generated when the form opens, so that uploaded files can be named before the first save. Persistence follows §3.4.
-- **Practise this now.** Starts the player with an ad-hoc single-item session.
+- **Practise this now.** Generates an ad-hoc session with just this exercise and starts the player with it. From then on it behaves like any other session: it is stored, can be resumed, and its log entry references it.
 - **Archive / unarchive.**
 
 ### 5.2 Validation
@@ -408,7 +408,7 @@ Log entries can be edited (note, BPM reached, duration) and deleted. This is whe
 2. Tags and exercise CRUD: library list, detail view, form, PDF attachments.
 3. Routines with fixed slots only, plus the player (timer, pause/stop, transitions, focus and PDF display). At this point the app is usable.
 4. Practice log, with writes from the player and the history views.
-5. Filter slots, session generation and the review step (re-roll/swap).
+5. Filter slots, session generation, the review step (re-roll/swap), and ad-hoc sessions (§6.3).
 
 ---
 
