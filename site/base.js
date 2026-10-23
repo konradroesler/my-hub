@@ -3,13 +3,21 @@
 
 const $ = id => document.getElementById(id);
 
+// Every hub request goes through here. Throws if the hub can't be reached, or if it answers
+// with an error status; then the error's .status holds the HTTP status (e.g. 404).
+async function hubRequest(url, options) {
+	const res = await fetch(url, options);
+	if (!res.ok) throw Object.assign(new Error(`hub request failed: ${res.status}`), {status: res.status});
+	return res;
+}
+
 // Hub data file, shared by all applets (see CLAUDE.md). save() replaces the whole file.
 async function load() {
-	return (await fetch("/api/data")).json();
+	return (await hubRequest("/api/data")).json();
 }
 
 async function save(data) {
-	await fetch("/api/data", {
+	await hubRequest("/api/data", {
 		method: "POST",
 		headers: {"Content-Type": "application/json"},
 		body: JSON.stringify(data),
@@ -17,11 +25,8 @@ async function save(data) {
 }
 
 // Hub attachments: files in data/attachments/, addressed by plain file name (see CLAUDE.md).
-// All four throw if the hub can't be reached or the request fails.
 async function attachmentRequest(name, options) {
-	const res = await fetch('/api/attachments' + (name ? '/' + encodeURIComponent(name) : ''), options);
-	if (!res.ok) throw new Error(`attachment request failed: ${res.status}`);
-	return res;
+	return hubRequest('/api/attachments' + (name ? '/' + encodeURIComponent(name) : ''), options);
 }
 
 async function listAttachments() {

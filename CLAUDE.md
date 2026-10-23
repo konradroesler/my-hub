@@ -21,21 +21,23 @@ Never commit personal data, API keys or secrets.
 
 ## Persistent data
 
-Applets read and write `data.json` only through `/api/data`, using exactly these two helpers:
+Applets read and write `data.json` only through `/api/data`, using exactly these two helpers from `base.js`:
 
 ```js
 async function load() {
-  return (await fetch("/api/data")).json();
+  return (await hubRequest("/api/data")).json();
 }
 
 async function save(data) {
-  await fetch("/api/data", {
+  await hubRequest("/api/data", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
 }
 ```
+
+`hubRequest(url, options)` wraps `fetch`. It throws if the hub can't be reached or answers with an error status; the error's `status` then holds the HTTP status (e.g. `404`). Prefer `store()` in `base.js`, which does load → change your key → save, queued, and shows "hub offline" on failure.
 
 Keep this API stable; every applet depends on it.
 

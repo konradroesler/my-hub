@@ -90,7 +90,7 @@ await saveAttachment(name, file);   // file: Blob, File or string
 await deleteAttachment(name);       // throws on 404
 ```
 
-The four attachment helpers throw on any failure (network error or non-2xx status). `load()`/`save()` throw only on network errors.
+All helpers above except `store()` throw on any failure (network error or non-2xx status). For a non-2xx status, the error's `status` property holds the HTTP status, e.g. `404`.
 
 Client rules:
 - **Never save a fresh object.** `POST /api/data` replaces the whole shared file, so always `load()` first, change only `data.practice`, then `save()` the full object. `store()` does this for you and is the preferred way.
@@ -176,7 +176,7 @@ type TempoInfo = {
 };
 
 type Attachment = {
-  fileName: string;               // "<exercise-id>-<n>.pdf"; unique, acts as the attachment's id
+  fileName: string;               // "practice-<exercise-id>-<n>.pdf"; unique, acts as the attachment's id
   label: string;                  // e.g. "Written out"; defaults to the original upload's file name
 };
 ```

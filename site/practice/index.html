@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Practice</title>
+	<link rel="stylesheet" href="../theme.css">
+	<link rel="stylesheet" href="../base.css">
+	<script src="../base.js"></script>
+	<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+	<main>
+		<header>
+			<h1>Practice</h1>
+			<div>
+				<button class="icon" id="theme" aria-label="Theme"></button>
+			</div>
+		</header>
+
+		<nav class="tabs" id="tabs" aria-label="Sections">
+			<a href="#library">library</a>
+			<a href="#routines">routines</a>
+			<a href="#history">history</a>
+			<a href="#tags">tags</a>
+		</nav>
+
+		<!-- one section per view; script.js shows the one named in the URL hash -->
+		<section class="card view" id="view-library" hidden>
+			<div class="group">exercises</div>
+			<p class="empty" id="libraryEmpty"></p>
+		</section>
+
+		<section class="card view" id="view-routines" hidden>
+			<div class="group">routines</div>
+			<p class="empty" id="routinesEmpty"></p>
+		</section>
+
+		<section class="card view" id="view-history" hidden>
+			<div class="group">history</div>
+			<p class="empty" id="historyEmpty"></p>
+		</section>
+
+		<section class="card view" id="view-tags" hidden>
+			<div class="group">tags</div>
+			<p class="empty" id="tagsEmpty"></p>
+		</section>
+	</main>
+
+	<script type="module" src="script.js"></script>
+</body>
+
+</html>

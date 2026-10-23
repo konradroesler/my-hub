@@ -1,0 +1,60 @@
+// The app's only way to persist anything: a thin wrapper over the hub helpers in base.js
+// (store, saveAttachment, loadAttachment, deleteAttachment, hubOffline).
+// See SPEC §3. Never call fetch on /api/* directly and never keep app data in localStorage.
+import {STORE_KEY, SCHEMA_VERSION, ATTACHMENT_NAME, PDF_TYPE} from './config.js';
+
+/** @typedef {import('./types.js').DataDocument} DataDocument */
+
+/** @returns {DataDocument} */
+export const emptyDocument = () => ({schemaVersion: SCHEMA_VERSION, tags: [], exercises: [], routines: [], sessions: [], log: []});
+
+// doc is data.practice (or the empty document on first run); change it in place, then call persist().
+// persist() loads data.json, sets data.practice = doc and saves the whole file, queued. If the hub
+// was offline on page load it refuses to write (doc holds defaults then) and shows "hub offline".
+/** @type {[DataDocument, () => void]} */
+export const [doc, persist] = await store(STORE_KEY, emptyDocument());
+
+export const newId = () => crypto.randomUUID();
+// ISO 8601 UTC without milliseconds, e.g. "2026-10-20T14:57:00Z"
+export const now = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+
+// --- attachments ------------------------------------------------------------
+// Write order (SPEC §3.4): upload files before saving doc; save doc before deleting files.
+
+export const attachmentName = (exerciseId, n) => `practice-${exerciseId}-${n}.pdf`;
+export const isPdf = file => file.type === PDF_TYPE && /\.pdf$/i.test(file.name);
+
+function checkName(name) {
+	if (!ATTACHMENT_NAME.test(name)) throw new Error(`invalid attachment name: ${name}`);
+}
+
+// Runs a hub request and keeps the "hub offline" notice in sync. Rethrows on failure.
+async function hub(request) {
+	try {
+		const result = await request();
+		hubOffline(false);
+		return result;
+	} catch (e) {hubOffline(true); throw e;}
+}
+
+/** Uploads a PDF as `name`, replacing any existing file. @param {string} name @param {File} file */
+export async function uploadPdf(name, file) {
+	checkName(name);
+	if (!isPdf(file)) throw new Error(`not a PDF: ${file.name}`);
+	await hub(() => saveAttachment(name, file));
+}
+
+/** Object URL for showing a PDF in an <iframe>; revoke it with URL.revokeObjectURL when done. */
+export async function pdfUrl(name) {
+	checkName(name);
+	return URL.createObjectURL(await hub(() => loadAttachment(name)));
+}
+
+/** Deletes a PDF. A file that is already gone counts as success (SPEC §3.4). */
+export async function deletePdf(name) {
+	checkName(name);
+	await hub(async () => {
+		try {await deleteAttachment(name);}
+		catch (e) {if (e.status !== 404) throw e;}
+	});
+}
