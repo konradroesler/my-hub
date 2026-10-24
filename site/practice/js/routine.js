@@ -6,7 +6,7 @@ import {doc, persist, newId, now} from './storage.js';
 import {exerciseById, routineById, slotProblem, slotEstimate, routineDuration, fmtEstimate, candidates, identicalFilters} from './session.js';
 import {emptyFilter, filterEditor, bindFilterEditor, filterSummary, isValidSlotFilter} from './filter.js';
 import {pickList} from './picker.js';
-import {esc, fmtDuration, fmtDate, parseDuration, plural} from './util.js';
+import {esc, fmtDuration, parseDuration, plural} from './util.js';
 
 /** @typedef {import('./types.js').Routine} Routine */
 
@@ -40,17 +40,14 @@ export function renderRoutine(id) {
 	$('rtDetail').innerHTML = `
 		<input type="text" class="title" id="rtName" value="${esc(r.name)}" aria-label="Routine name">
 		<textarea id="rtDesc" rows="2" placeholder="description" aria-label="Description">${esc(r.description)}</textarea>
-		<p class="stamp" id="rtStamp"></p>
 		<p class="error" id="rtDetailError" hidden></p>
 		<div class="controls">
 			<button class="pill sage" data-act="start">▶ start</button>
 			<button class="pill" data-act="duplicate">duplicate</button>
 			<button class="pill rose" data-act="delete">delete</button>
 		</div>`;
-	stamp();
 	panel = null;
 	$('rtSearch').value = '';
-	$('rtAdded').textContent = '';
 	showError('');
 	renderSlots();
 	renderPick();
@@ -60,12 +57,9 @@ export function renderRoutine(id) {
 	}
 }
 
-const stamp = () => $('rtStamp').textContent = `created ${fmtDate(current.createdAt)} · updated ${fmtDate(current.updatedAt)}`;
-
 function touch() {
 	current.updatedAt = now();
 	persist();
-	stamp();
 }
 
 function showError(message, id = 'rtError') {
@@ -184,7 +178,6 @@ function renderSlots() {
 	const r = current;
 	renderTotal();
 	$('rtSlots').innerHTML = r.slots.map(slotRow).join('') || '<p class="empty">no exercises yet · add some below</p>';
-	$('rtDurHint').hidden = !r.slots.length;
 	const adding = panel?.mode === 'filter' && !panel.slotId;
 	$('rtFilterNew').innerHTML = adding ? panelHtml() : '<button type="button" class="chip" data-panel="new">+ add a tag filter slot</button>';
 }
@@ -282,7 +275,6 @@ function applyFilter() {
 		else delete slot.label;
 	} else {
 		current.slots.push({id: newId(), kind: 'filter', filter, durationSec: null, ...(label && {label})});
-		$('rtAdded').textContent = `added a tag filter slot as #${current.slots.length}`;
 	}
 	panel = null;
 	touch();
@@ -297,7 +289,6 @@ $('rtPick').addEventListener('click', e => {
 	const ex = exerciseById(e.target.closest('[data-pick]')?.dataset.pick);
 	if (!ex || !current) return;
 	current.slots.push({id: newId(), kind: 'fixed', exerciseId: ex.id, durationSec: null});
-	$('rtAdded').textContent = `added “${ex.name}” as #${current.slots.length}`;
 	panel = null;
 	showError('');
 	touch();

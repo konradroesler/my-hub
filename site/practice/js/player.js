@@ -192,8 +192,6 @@ function renderItem() {
 	const items = playable(session), i = items.indexOf(item);
 	const ex = exerciseById(item.exerciseId);
 	const next = items[i + 1];
-	const tempo = ex?.tempo && [['target', ex.tempo.targetBpm], ['current', ex.tempo.currentBpm]]
-		.filter(([, v]) => v != null).map(([k, v]) => `${k} <b>${v}</b>`).join(' · ');
 	$('plMain').innerHTML = `
 		<div class="plhead">
 			<span>${i + 1} / ${items.length}</span>
@@ -207,9 +205,10 @@ function renderItem() {
 			<button class="pill lav" data-act="toggle" id="plToggle"></button>
 			<button class="pill rose" data-act="stop">stop</button>
 		</div>
+		${ex?.description ? `<div class="group sub">description</div><p class="desc">${esc(ex.description)}</p>` : ''}
 		${ex?.focusOn.length ? `<div class="group sub">focus on</div><ul class="focus big">${ex.focusOn.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
 		${ex?.snippet ? '<div class="group sub">snippet</div><div id="plSnippet"></div>' : ''}
-		${tempo ? `<div class="facts"><span><span class="group">bpm</span> ${tempo}</span></div>` : ''}
+		${ex?.suggestedBpm ? `<div class="facts"><span><span class="group">bpm</span> <b>${ex.suggestedBpm}</b></span></div>` : ''}
 		<p class="upnext"><span class="group">up next</span> ${next ? esc(itemName(next)) : '<span class="soft">nothing, this is the last one</span>'}</p>
 		<p class="keys"><kbd>space</kbd> pause / resume</p>`;
 	if (ex?.snippet) showSnippet($('plSnippet'), ex.snippet);

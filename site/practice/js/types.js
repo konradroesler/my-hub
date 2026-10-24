@@ -7,7 +7,7 @@
 /**
  * Root of the app's data, stored as data.practice in the hub's data.json.
  * @typedef {object} DataDocument
- * @property {3} schemaVersion  1 had a `tags` array of user-made tags, 1 and 2 had PDF attachments instead of a snippet (migrated in storage.js)
+ * @property {4} schemaVersion  1 had a `tags` array of user-made tags, 1 and 2 had PDF attachments instead of a snippet, 1–3 had start/target/current bpm (migrated in storage.js)
  * @property {Exercise[]} exercises
  * @property {Routine[]} routines
  * @property {Session[]} sessions
@@ -31,17 +31,10 @@
  * @property {string[]} tagIds  Tag ids, any number per dimension; may be empty
  * @property {string} snippet  a short piece of music in ABC notation, rendered with abcjs; "" for none
  * @property {number} defaultDurationSec  > 0; used when a routine slot doesn't override it
- * @property {TempoInfo | null} tempo  null when BPM is not meaningful
+ * @property {number | null} suggestedBpm  a conservative practice tempo; null when BPM is not meaningful
  * @property {boolean} archived  hidden by default and never randomly selected
  * @property {string} createdAt
  * @property {string} updatedAt
- */
-
-/**
- * @typedef {object} TempoInfo
- * @property {number | null} startBpm
- * @property {number | null} targetBpm
- * @property {number | null} currentBpm  edited manually in the exercise form
  */
 
 /**

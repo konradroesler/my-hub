@@ -10,7 +10,7 @@ export function exerciseHistory(ex) {
 	const total = entries.reduce((sum, l) => sum + l.durationSec, 0);
 	const hasBpm = entries.some(l => l.bpmReached != null);
 	return `
-		<p class="summary">practised ${plural(entries.length, 'time')} · ${fmtDuration(total)} in total · last on ${fmtDate(entries[0].startedAt)}</p>
+		<p class="summary">practised ${plural(entries.length, 'time')} · ${fmtDuration(total)} in total</p>
 		${hasBpm ? `<div class="chart" data-exercise="${ex.id}"><div class="group sub">bpm reached</div><div class="plot"></div></div>` : ''}
 		<div class="loglist">${entries.map(l => `
 			<div class="logrow">

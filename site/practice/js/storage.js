@@ -20,6 +20,7 @@ export const [doc, persist] = await store(STORE_KEY, emptyDocument());
 // dropped from exercises and routine filters. A filter slot left without + or ~ tags is flagged in the editor.
 // 2 → 3: PDF attachments are replaced by an empty snippet. Their files stay in the hub's attachments
 // folder, untouched.
+// 3 → 4: tempo {startBpm, targetBpm, currentBpm} becomes suggestedBpm, the lowest of them (conservative).
 function migrate() {
 	if (doc.schemaVersion >= SCHEMA_VERSION) return false;
 	if (doc.schemaVersion < 2) {
@@ -37,6 +38,13 @@ function migrate() {
 			delete ex.attachments;
 			delete ex.nextAttachmentNumber;
 			ex.snippet = '';
+		}
+	}
+	if (doc.schemaVersion < 4) {
+		for (const ex of doc.exercises) {
+			const bpms = Object.values(ex.tempo ?? {}).filter(v => v != null);
+			ex.suggestedBpm = bpms.length ? Math.min(...bpms) : null;
+			delete ex.tempo;
 		}
 	}
 	doc.schemaVersion = SCHEMA_VERSION;

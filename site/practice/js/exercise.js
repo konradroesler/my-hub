@@ -7,7 +7,7 @@ import {showSnippet} from './snippet.js';
 import {exerciseById, adHocSession} from './session.js';
 import {startSession} from './player.js';
 import {openEntry} from './log-entry.js';
-import {esc, fmtDuration, fmtDate, plural, list} from './util.js';
+import {esc, fmtDuration, plural, list} from './util.js';
 
 let current = null;
 
@@ -21,8 +21,6 @@ export function renderExercise(id) {
 		$('exHistory').hidden = true;
 		return leave;
 	}
-	const tempo = ex.tempo && [['start', ex.tempo.startBpm], ['target', ex.tempo.targetBpm], ['current', ex.tempo.currentBpm]]
-		.filter(([, v]) => v != null).map(([k, v]) => `${k} <b>${v}</b>`).join(' · ');
 
 	$('exDetail').innerHTML = `
 		<div class="titlerow">
@@ -35,9 +33,8 @@ export function renderExercise(id) {
 		${ex.snippet ? '<div class="group sub">snippet</div><div id="exSnippet"></div>' : ''}
 		<div class="facts">
 			<span><span class="group">duration</span> <b>${fmtDuration(ex.defaultDurationSec)}</b></span>
-			${tempo ? `<span><span class="group">bpm</span> ${tempo}</span>` : ''}
+			${ex.suggestedBpm ? `<span><span class="group">bpm</span> <b>${ex.suggestedBpm}</b></span>` : ''}
 		</div>
-		<p class="stamp">created ${fmtDate(ex.createdAt)} · updated ${fmtDate(ex.updatedAt)}</p>
 		<p class="error" id="exError" hidden></p>
 		<div class="controls">
 			<button class="pill sage" data-act="practise">▶ practise this now</button>

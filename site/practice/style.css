@@ -325,12 +325,6 @@ ul.focus {
 	margin-top: 18px;
 }
 
-.stamp {
-	color: var(--soft);
-	font-size: .78rem;
-	margin: 14px 0 18px;
-}
-
 /* snippet: abcjs draws the sheet music in currentColor, so it follows the theme; centred, and
    scaled down (snippet.js gives it a viewBox) when the card is narrower than the music */
 .abc {
@@ -877,6 +871,12 @@ input.title[type=text]:hover {
 	margin-top: 8px;
 }
 
+/* gap above the buttons of the exercise and routine cards */
+#exDetail > .controls,
+#rtDetail > .controls {
+	margin-top: 18px;
+}
+
 #rtTotal {
 	font-size: .9rem;
 	color: var(--soft);
@@ -1018,15 +1018,6 @@ span.slotdur {
 	margin-bottom: 0;
 }
 
-#rtDurHint {
-	margin: 6px 0 0;
-}
-
-#rtAdded {
-	margin: 0 0 6px;
-	min-height: 1.2em;
-}
-
 .picklist {
 	max-height: 320px;
 	overflow-y: auto;
@@ -1097,7 +1088,7 @@ span.slotdur {
 
 .clock {
 	text-align: center;
-	font-size: clamp(4.5rem, 24vw, 9rem);
+	font-size: clamp(3.75rem, 20vw, 7rem);
 	font-weight: 600;
 	line-height: 1.1;
 	font-variant-numeric: tabular-nums;
@@ -1127,7 +1118,7 @@ span.slotdur {
 }
 
 ul.focus.big {
-	font-size: clamp(1.25rem, 4.5vw, 1.7rem);
+	font-size: clamp(1.0rem, 3.5vw, 1.2rem);
 	line-height: 1.45;
 	overflow-wrap: anywhere;
 }

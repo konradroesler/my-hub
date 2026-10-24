@@ -3,8 +3,8 @@
 // Top-level key of this app in the hub's data.json. No other key is ever read or written.
 export const STORE_KEY = 'practice';
 // 2: tags come from TAG_SCHEME instead of being stored; 3: an ABC snippet instead of PDF
-// attachments (storage.js migrates older versions).
-export const SCHEMA_VERSION = 3;
+// attachments; 4: one suggested bpm instead of start/target/current (storage.js migrates older versions).
+export const SCHEMA_VERSION = 4;
 
 // The tagging scheme (SPEC §11): fixed dimensions and their values, in display order. Tags can't be
 // created or edited in the app. A tag's id is "<dimension>:<value as a slug>" (e.g. "skill:time-rhythm")
@@ -18,7 +18,7 @@ export const TAG_SCHEME = [
 ];
 
 // Prefilled default duration in the new-exercise form.
-export const DEFAULT_DURATION_SEC = 5 * 60;
+export const DEFAULT_DURATION_SEC = 15 * 60;
 
 // Shown instead of a session item's exercise when that exercise was hard-deleted later (SPEC §4.5).
 export const DELETED_EXERCISE = 'This exercise has been deleted.';

@@ -7,13 +7,12 @@ import {closeOnBackdrop} from './modal.js';
 import {esc, fmtDuration, parseDuration, plural} from './util.js';
 
 const FORMAT = 'practice-exercises', VERSION = 1;
-const FIELDS = ['name', 'description', 'focusOn', 'tags', 'duration', 'tempo', 'snippet'];
-const TEMPO_FIELDS = {start: 'startBpm', target: 'targetBpm', current: 'currentBpm'};
+const FIELDS = ['name', 'description', 'focusOn', 'tags', 'duration', 'bpm', 'snippet'];
 
 /**
  * One exercise of the input: `exercise` holds the checked fields if it can be imported.
  * @typedef {{label: string, errors: string[], warnings: string[], duplicate?: boolean,
- *   exercise?: {name: string, description: string, focusOn: string[], tagIds: string[], defaultDurationSec: number, tempo: import('./types.js').TempoInfo | null, snippet: string}}} Entry
+ *   exercise?: {name: string, description: string, focusOn: string[], tagIds: string[], defaultDurationSec: number, suggestedBpm: number | null, snippet: string}}} Entry
  */
 
 // The checked input: an error for the whole input, or one entry per exercise; null while empty.
@@ -93,16 +92,9 @@ function checkExercise(raw, i) {
 		if (!(Number.isInteger(sec) && sec > 0)) errors.push(`duration ${JSON.stringify(raw.duration)} isn't valid: use "m:ss" or a number of seconds, longer than 0`);
 	}
 
-	let tempo = null;
-	if (isObject(raw.tempo)) {
-		tempo = {startBpm: null, targetBpm: null, currentBpm: null};
-		for (const [k, v] of Object.entries(raw.tempo)) {
-			if (!TEMPO_FIELDS[k]) warnings.push(`unknown tempo field ignored: ${k}`);
-			else if (Number.isInteger(v) && v > 0) tempo[TEMPO_FIELDS[k]] = v;
-			else if (v != null) warnings.push(`tempo ${k} ${JSON.stringify(v)} isn't a positive whole number; left out`);
-		}
-		if (Object.values(tempo).every(v => v === null)) tempo = null;
-	} else if (raw.tempo != null) warnings.push("tempo isn't an object like {\"start\": 60}; left out");
+	let bpm = null;
+	if (Number.isInteger(raw.bpm) && raw.bpm > 0) bpm = raw.bpm;
+	else if (raw.bpm != null) warnings.push(`bpm ${JSON.stringify(raw.bpm)} isn't a positive whole number; left out`);
 
 	let snippet = '';
 	if (typeof raw.snippet === 'string') snippet = raw.snippet.trim();
@@ -112,7 +104,7 @@ function checkExercise(raw, i) {
 	if (extra.length) warnings.push(`unknown ${extra.length > 1 ? 'fields' : 'field'} ignored: ${extra.join(', ')}`);
 
 	if (errors.length) return {label, errors, warnings};
-	return {label, errors, warnings, exercise: {name, description, focusOn, tagIds, defaultDurationSec: sec, tempo, snippet}};
+	return {label, errors, warnings, exercise: {name, description, focusOn, tagIds, defaultDurationSec: sec, suggestedBpm: bpm, snippet}};
 }
 
 // Choosing another file replaces the previous one.
@@ -172,7 +164,7 @@ $('impForm').addEventListener('submit', e => {
 	for (const {exercise: x} of entries) {
 		doc.exercises.push({
 			id: newId(), name: x.name, description: x.description, focusOn: x.focusOn, tagIds: x.tagIds, snippet: x.snippet,
-			defaultDurationSec: x.defaultDurationSec, tempo: x.tempo, archived: false, createdAt: t, updatedAt: t,
+			defaultDurationSec: x.defaultDurationSec, suggestedBpm: x.suggestedBpm, archived: false, createdAt: t, updatedAt: t,
 		});
 	}
 	persist();

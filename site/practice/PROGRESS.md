@@ -173,7 +173,7 @@ Step 4:
 - Time per skill area uses each exercise's **current** tags. All skill area tags are shown, sorted by time, including those with no time (that shows what's being skipped). Time without any skill tag (untagged or deleted exercises) is one hint line under the bars, not a bar. The summary line shows the period's total; the bars can add up to more, since an exercise with several skill tags counts towards each.
 - Sessions in the list are titled by their stored name (routine or exercise name plus the creation date), with weekday and start time, status counts ("2 done · 1 incomplete · 1 not played"), and a badge for stopped or in-progress sessions. Unresolved items aren't listed. An item gets "+ note / bpm" (or "edit") only if it has a log entry, i.e. it was played for more than 0 s.
 - Neglected: "today", "yesterday", "n days ago" in calendar days; never practised ones ("never", in the error colour) first, then the longest ago; ties by name. Archived exercises are left out (SPEC §8.2).
-- The log entry editor takes the duration as one `m:ss` (or `h:mm:ss`) field like the routine slots, not the exercise form's minutes and seconds fields. BPM reached doesn't change the exercise's `currentBpm`, which stays manual (SPEC §4.3).
+- The log entry editor takes the duration as one `m:ss` (or `h:mm:ss`) field like the routine slots, not the exercise form's minutes and seconds fields. BPM reached doesn't change the exercise's `suggestedBpm`, which stays manual (SPEC §4.3).
 - The summary's "add notes / bpm" button only appears if the session has log entries.
 
 Step 5:
@@ -235,3 +235,9 @@ Then open `http://127.0.0.1:8001/practice/`. Notes:
 - To test the snippet fallback, set `window.ABCJS = undefined` and re-render.
 - Stub `window.fetch` to simulate failures.
 - Check every view in both themes and at phone width (375px), with no horizontal scroll, including the open form dialog.
+
+### Done: one suggested BPM (SPEC §4.3)
+
+- Exercises have `suggestedBpm: number | null` instead of `tempo: {startBpm, targetBpm, currentBpm}`. The form has one "suggested bpm" field; the detail view and the player show "bpm <n>".
+- `schemaVersion: 4`. `storage.js` migrates 3 → 4 by taking the lowest of the old values (conservative: the start tempo, never the target).
+- The import (SPEC §12) takes `"bpm": 60` instead of a `tempo` object; an old `tempo` field is reported as an unknown field.

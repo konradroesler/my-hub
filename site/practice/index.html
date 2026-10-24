@@ -90,14 +90,11 @@
 					<span id="rtTotal"></span>
 				</div>
 				<div id="rtSlots"></div>
-				<p class="hint" id="rtDurHint">duration: m:ss, or empty for the exercise's default</p>
 				<p class="error" id="rtError" hidden></p>
 				<div class="group sub">add an exercise</div>
 				<input type="search" id="rtSearch" placeholder="name, description, focus…" aria-label="Search exercises to add">
-				<p class="hint" id="rtAdded" aria-live="polite"></p>
 				<div class="picklist" id="rtPick"></div>
 				<div class="group sub">add a tag filter slot</div>
-				<p class="hint">a random exercise with the chosen tags, picked anew whenever a session is generated</p>
 				<div id="rtFilterNew"></div>
 			</div>
 		</section>
@@ -174,11 +171,9 @@
 				</div>
 			</div>
 			<div class="row top">
-				<span>tempo (bpm)</span>
+				<label for="fBpm">suggested bpm</label>
 				<div class="inline">
-					<label class="inline">start <input type="number" id="fStart" min="1" step="1"></label>
-					<label class="inline">target <input type="number" id="fTarget" min="1" step="1"></label>
-					<label class="inline">current <input type="number" id="fCurrent" min="1" step="1"></label>
+					<input type="number" id="fBpm" min="1" step="1">
 				</div>
 			</div>
 			<div class="row top">

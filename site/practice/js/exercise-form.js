@@ -22,7 +22,7 @@ export function openForm(id) {
 		isNew: !ex,
 		draft: ex ? structuredClone(ex) : {
 			id: newId(), name: '', description: '', focusOn: [''], tagIds: [], snippet: '',
-			defaultDurationSec: DEFAULT_DURATION_SEC, tempo: null, archived: false, createdAt: '', updatedAt: '',
+			defaultDurationSec: DEFAULT_DURATION_SEC, suggestedBpm: null, archived: false, createdAt: '', updatedAt: '',
 		},
 		dirty: false,
 	};
@@ -32,9 +32,7 @@ export function openForm(id) {
 	$('fDesc').value = d.description;
 	$('fMin').value = Math.floor(d.defaultDurationSec / 60);
 	$('fSec').value = d.defaultDurationSec % 60;
-	$('fStart').value = d.tempo?.startBpm ?? '';
-	$('fTarget').value = d.tempo?.targetBpm ?? '';
-	$('fCurrent').value = d.tempo?.currentBpm ?? '';
+	$('fBpm').value = d.suggestedBpm ?? '';
 	$('fSnippet').value = d.snippet;
 	renderFocus();
 	renderTagPicker();
@@ -129,11 +127,8 @@ $('exForm').addEventListener('submit', e => {
 	if (!isWhole(min) || !isWhole(sec)) errors.push('duration: minutes and seconds must be whole numbers');
 	else if (min * 60 + sec <= 0) errors.push('duration must be longer than 0');
 
-	const bpm = {};
-	for (const [key, id, label] of [['startBpm', 'fStart', 'start'], ['targetBpm', 'fTarget', 'target'], ['currentBpm', 'fCurrent', 'current']]) {
-		bpm[key] = numberOrNull($(id));
-		if (bpm[key] !== null && !(isWhole(bpm[key]) && bpm[key] > 0)) errors.push(`${label} bpm must be a positive whole number`);
-	}
+	const bpm = numberOrNull($('fBpm'));
+	if (bpm !== null && !(isWhole(bpm) && bpm > 0)) errors.push('bpm must be a positive whole number');
 
 	showErrors(errors);
 	if (errors.length) return;
@@ -145,7 +140,7 @@ $('exForm').addEventListener('submit', e => {
 		focusOn: d.focusOn.map(s => s.trim()).filter(Boolean),
 		tagIds: d.tagIds.filter(tagById),  // drops ids that are no longer in the scheme
 		defaultDurationSec: min * 60 + sec,
-		tempo: Object.values(bpm).every(v => v === null) ? null : bpm,
+		suggestedBpm: bpm,
 		snippet: $('fSnippet').value.trim(),
 		updatedAt: t,
 	});
