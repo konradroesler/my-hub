@@ -2,14 +2,14 @@
 // in log-entry.js, SPEC §8.3), time per skill area over a period, and neglected exercises.
 // Times come from the log entries, so edited durations count. Entries whose exercise was deleted
 // show the placeholder and count towards no skill area.
-import {doc} from './storage.js';
-import {exerciseById, itemName} from './session.js';
-import {TAGS, tagById, tagClass} from './tags.js';
-import {openEntry} from './log-entry.js';
-import {esc, fmtDuration, fmtDayTime, startOfDay, daysBetween, byName, plural} from './util.js';
+import {doc} from '../model/storage.js';
+import {exerciseById, itemName} from '../model/session.js';
+import {TAGS, tagById, tagClass} from '../model/tags.js';
+import {openEntry} from '../dialogs/log-entry.js';
+import {esc, fmtDuration, fmtDayTime, startOfDay, daysBetween, byName, plural} from '../ui/util.js';
 
-/** @typedef {import('./types.js').Session} Session */
-/** @typedef {import('./types.js').LogEntry} LogEntry */
+/** @typedef {import('../model/types.js').Session} Session */
+/** @typedef {import('../model/types.js').LogEntry} LogEntry */
 
 // UI state only; not persisted.
 const SESSIONS_PAGE = 20, NEGLECTED_SHOWN = 8;

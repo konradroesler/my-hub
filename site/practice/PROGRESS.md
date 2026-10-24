@@ -72,9 +72,14 @@ practice/
 ├── PROGRESS.md      this file
 ├── vendor/          abcjs (abcjs-basic-min.js) and its licenses; third-party, don't edit
 └── js/              all JavaScript modules; js/script.js is the entry point
+    ├── views/       one module per view (and its parts): library, exercise, exercise-history,
+    │                routines, routine, review, player, history
+    ├── dialogs/     the modal dialogs: modal (shared), exercise-form, log-entry, import
+    ├── model/       data and logic, no UI: storage, session, types, config, tags
+    └── ui/          shared UI pieces: util, picker, snippet, filter
 ```
 
-All modules are native ES modules in `js/`. They import each other with `./name.js` and share one level, so keep new modules there and don't nest folders. Most render with HTML template strings (escape with `esc()`) plus event delegation on static containers in `index.html`.
+All modules are native ES modules under `js/`, grouped in the folders above (`js/script.js` stays at the top). They import each other with relative paths (`./name.js` in the same folder, `../model/storage.js` across folders). Put a new module in the folder that fits its role. Most render with HTML template strings (escape with `esc()`) plus event delegation on static containers in `index.html`.
 
 - `index.html`: page shell. Tab nav, the "session in progress" banner (`#sessionBanner`), then one `<section class="view" id="view-<name>">` per view: `library`, `exercise` (detail), `routines`, `routine` (editor), `review` (session review and ad-hoc builder), `play` (player and summary), `history`. The three modal dialogs sit outside `<main>`: the exercise form `<dialog id="exDialog">`, the log entry editor `<dialog id="logDialog">` and the import `<dialog id="importDialog">`.
 - Each view's cards are labelled with what they contain:
@@ -85,43 +90,43 @@ All modules are native ES modules in `js/`. They import each other with `./name.
   - routine: a card with name, description and actions, then an "exercises <count>" card with the slots, the total, "add an exercise" and "add a tag filter slot"
   - history: "sessions <count>", then "time per skill" (with the period switch), then "neglected"
 - `js/script.js`: router. The URL hash picks the route: `#library`, `#exercise/<id>`, `#routines`, `#routine/<id>`, `#review/<routine-id>`, `#adhoc`, `#play/<session-id>`, `#history`. Each route names a view, the tab to highlight and a render function. A render function may return a `leave()` handler, which runs before the next route renders (used to pause the player). After each render the banner is updated. Views with an id in the route scroll to the top on every render. To add a view, add a section and a `ROUTES` entry. To re-render the current view in place, dispatch a `hashchange` event.
-- `js/config.js`: constants. `STORE_KEY`, `SCHEMA_VERSION` (3); `TAG_SCHEME` (the tagging scheme: dimensions with id, name, chip tint and values; add values, don't rename them, since ids are derived from them); `DEFAULT_DURATION_SEC` (5 min, prefilled in the new-exercise form); `DELETED_EXERCISE` (placeholder text); `CHECKPOINT_SEC` (15 s, how often a running session is saved).
-- `js/types.js`: JSDoc typedefs for SPEC §4. Import with `/** @typedef {import('./types.js').Exercise} Exercise */`.
-- `js/storage.js`: the only persistence layer (top-level `await`).
+- `js/model/config.js`: constants. `STORE_KEY`, `SCHEMA_VERSION` (4); `TAG_SCHEME` (the tagging scheme: dimensions with id, name, chip tint and values; add values, don't rename them, since ids are derived from them); `DEFAULT_DURATION_SEC` (5 min, prefilled in the new-exercise form); `DELETED_EXERCISE` (placeholder text); `CHECKPOINT_SEC` (15 s, how often a running session is saved).
+- `js/model/types.js`: JSDoc typedefs for SPEC §4. Import with `/** @typedef {import('../model/types.js').Exercise} Exercise */`.
+- `js/model/storage.js`: the only persistence layer (top-level `await`).
   - `doc` and `persist()`. `await persist()` resolves to `true` once written and `false` if not.
   - `newId()`, `now(ms?)` (ISO timestamp of now, or of a `Date.now()` value), `emptyDocument()`.
-  - `migrate()` on load: version 1 → 2 → 3, then saves.
-- `js/util.js`: `esc`, `fmtDuration` (330 → "5:30", 3930 → "1:05:30"), `parseDuration` ("5:30" → 330, "5" → 300, "1:05:30" → 3930, "" → null, else NaN), `fmtDate`, `fmtDateTime`, `fmtDayTime` ("Fri 14:57"), `startOfDay`, `daysBetween` (calendar days, local time), `byName`, `plural`, `list`.
-- `js/tags.js`: the tags of `TAG_SCHEME`: `TAGS` (all, in scheme order), `DIMENSIONS`, `tagById` (undefined for ids not in the scheme), `dimensionOf`, `tagClass` (the dimension's tint), `sortTags(ids)`, `tagChips(ids)`, `searchTags(query)` (every word in the value or dimension name), `findTag(text)` (a value, an id or "dimension: value", ignoring case; used by the import).
-- `js/filter.js`: TagFilter logic. `matchesFilter` (allOf/anyOf/noneOf), `emptyFilter`, `isEmptyFilter`, `isValidSlotFilter` (a routine slot's filter needs at least one allOf/anyOf tag; the library filter has no such rule), read-only chips of a filter's tags (`filterSummary`, e.g. "+tone −advanced"), and the filter editor: `filterEditor(f)` renders it, `bindFilterEditor(root, getFilter, onChange)` wires it once with delegated events (suggestions update while typing without re-rendering; after a change `onChange` re-renders and the search box gets the focus back). Used by the library filter and by routine filter slots.
-- `js/library.js`: list view `renderLibrary()` = `renderFilter()` + `renderList()` (the text search and the archived toggle re-render only the list). Free-text search (`matchesSearch`: every word must appear in the name, description or a focus point; also used by the routine editor), the tag filter, a show-archived toggle; rows show tags, duration and ♪ if there is a snippet. Filter state is in memory only.
-- `js/exercise.js`: detail view `renderExercise(id)`. It shows description, then focus points, the snippet, then duration and tempo; below that the history card. Also "practise this now", archive/unarchive and the deletion rules (SPEC §5.3).
-- `js/snippet.js`: `showSnippet(el, abc, {warnings?})` draws a snippet into `el` with `ABCJS.renderAbc`, centred and scaled to fit (see above); with `warnings` (the exercise detail) it lists abcjs's warnings as plain text. If abcjs is missing or throws, it shows the ABC text. Used by the exercise detail and the player.
-- `js/session.js`: the session model, no UI.
+  - `migrate()` on load: version 1 → 2 → 3 → 4, then saves.
+- `js/ui/util.js`: `esc`, `fmtDuration` (330 → "5:30", 3930 → "1:05:30"), `parseDuration` ("5:30" → 330, "5" → 300, "1:05:30" → 3930, "" → null, else NaN), `fmtDate`, `fmtDateTime`, `fmtDayTime` ("Fri 14:57"), `startOfDay`, `daysBetween` (calendar days, local time), `byName`, `plural`, `list`.
+- `js/model/tags.js`: the tags of `TAG_SCHEME`: `TAGS` (all, in scheme order), `DIMENSIONS`, `tagById` (undefined for ids not in the scheme), `dimensionOf`, `tagClass` (the dimension's tint), `sortTags(ids)`, `tagChips(ids)`, `searchTags(query)` (every word in the value or dimension name), `findTag(text)` (a value, an id or "dimension: value", ignoring case; used by the import).
+- `js/ui/filter.js`: TagFilter logic. `matchesFilter` (allOf/anyOf/noneOf), `emptyFilter`, `isEmptyFilter`, `isValidSlotFilter` (a routine slot's filter needs at least one allOf/anyOf tag; the library filter has no such rule), read-only chips of a filter's tags (`filterSummary`, e.g. "+tone −advanced"), and the filter editor: `filterEditor(f)` renders it, `bindFilterEditor(root, getFilter, onChange)` wires it once with delegated events (suggestions update while typing without re-rendering; after a change `onChange` re-renders and the search box gets the focus back). Used by the library filter and by routine filter slots.
+- `js/views/library.js`: list view `renderLibrary()` = `renderFilter()` + `renderList()` (the text search and the archived toggle re-render only the list). Free-text search (`matchesSearch`: every word must appear in the name, description or a focus point; also used by the routine editor), the tag filter, a show-archived toggle; rows show tags, duration and ♪ if there is a snippet. Filter state is in memory only.
+- `js/views/exercise.js`: detail view `renderExercise(id)`. It shows description, then focus points, the snippet, then duration and tempo; below that the history card. Also "practise this now", archive/unarchive and the deletion rules (SPEC §5.3).
+- `js/ui/snippet.js`: `showSnippet(el, abc, {warnings?})` draws a snippet into `el` with `ABCJS.renderAbc`, centred and scaled to fit (see above); with `warnings` (the exercise detail) it lists abcjs's warnings as plain text. If abcjs is missing or throws, it shows the ABC text. Used by the exercise detail and the player.
+- `js/model/session.js`: the session model, no UI.
   - Lookups `exerciseById`, `routineById`, `sessionById`, and `activeSession()` (the one `in_progress` session, if any).
   - Slots: `slotExercise(slot)` (a fixed slot's exercise if playable: exists and not archived), `candidates(filter)` (non-archived matches), `slotProblem(slot)` (why it can't be played, e.g. "archived", "no matching exercises"), `identicalFilters(routine, slot)`, `slotEstimate(slot)` (`{sec, approx}`; a filter slot without override uses its candidates' mean default), `routineDuration(routine)` (playable slots only) and `fmtEstimate` ("≈25:55").
   - Generation: `generateSession(routine)` builds a `planned` session (not stored yet) by SPEC §6.2. `choicesAt(session, i, filter, exclude)` is the rule for what a filter item may get; `assign(session, i, exercise | null, slot)` sets an item and its planned duration; `reroll(session, i, slot)`.
   - Ad hoc: `adHocSession(exercises)`, `addExercise(session, exercise)`, `nameAdHoc(session)` ("<exercise> · <date>" for one exercise, else "ad-hoc session · <date>").
   - `playable(session)` (all items but unresolved ones), `itemName(item)` (with the deleted placeholder).
   - `endItem(session, item, status, startedAt)` marks an item done/incomplete and writes its log entry if `actualDurationSec > 0`. `stopSession(session)` makes the active item incomplete and the session `stopped`. Neither persists; the caller does.
-- `js/picker.js`: `pickList(query, among?, mark?)`, the searchable exercise list (buttons with `data-pick`) used to add exercises, fix a slot and swap. Never offers archived exercises.
-- `js/routines.js`: routine list `renderRoutines()`; "▶ start" opens the review, "build a session" the ad-hoc builder.
-- `js/routine.js`: routine editor `renderRoutine(id)` and `newRoutine()`. Edits save immediately (no save button), like the tag view: name and description on `change`, slot durations on `change`, reorder (↑/↓), remove and add on click. Filter slots are edited in an inline panel (`panel`: the filter editor for a new or existing slot, or the candidate list to fix a slot); the panel works on a copy and saves on "add slot"/"apply". Any other slot change closes it.
-- `js/review.js`: `renderReview(routineId)` generates a session and shows it for review; `renderAdHoc()` is the builder. Both edit the in-memory `planned` session; `edited` holds the items whose duration was changed by hand, which re-roll and swap keep. The routine's session is discarded when the view is left; the ad-hoc draft (`adhoc`) stays until it's started (exercises deleted or archived meanwhile are dropped from it).
-- `js/player.js`: the player.
+- `js/ui/picker.js`: `pickList(query, among?, mark?)`, the searchable exercise list (buttons with `data-pick`) used to add exercises, fix a slot and swap. Never offers archived exercises.
+- `js/views/routines.js`: routine list `renderRoutines()`; "▶ start" opens the review, "build a session" the ad-hoc builder.
+- `js/views/routine.js`: routine editor `renderRoutine(id)` and `newRoutine()`. Edits save immediately (no save button), like the tag view: name and description on `change`, slot durations on `change`, reorder (↑/↓), remove and add on click. Filter slots are edited in an inline panel (`panel`: the filter editor for a new or existing slot, or the candidate list to fix a slot); the panel works on a copy and saves on "add slot"/"apply". Any other slot change closes it.
+- `js/views/review.js`: `renderReview(routineId)` generates a session and shows it for review; `renderAdHoc()` is the builder. Both edit the in-memory `planned` session; `edited` holds the items whose duration was changed by hand, which re-roll and swap keep. The routine's session is discarded when the view is left; the ad-hoc draft (`adhoc`) stays until it's started (exercises deleted or archived meanwhile are dropped from it).
+- `js/views/player.js`: the player.
   - `startSession(session)` stores a planned session as `in_progress` (asking first, then stopping any other session in progress) and opens `#play/<id>` running. `renderPlayer(id)` shows an in-progress session (paused unless it was just started or resumed from the banner) or the summary of a finished one. `renderBanner(view)` is the "in progress" card with resume and stop.
   - State `P`: the current item's time is `elapsedMs` plus the time since `since` while running. `tick()` (every 250 ms) ends items whose time is up and carries any time past the end into the next item, so a throttled background tab doesn't lose time.
   - Saved: at start, when an item ends, on pause, on stop, every `CHECKPOINT_SEC` while running, and when the page is hidden. Leaving the view pauses (and so saves).
   - Wake lock while a session is in progress, requested again when the page shows. Space toggles pause. The tabs are hidden while playing (`body.playing`).
-- `js/modal.js`: `closeOnBackdrop(dialog)`, shared by the three modal dialogs: a click on the backdrop (only when the press also started there) and navigation close it; Escape closes it natively.
-- `js/import.js`: the exercise import (SPEC §12), `openImport(done)`. `readImport` (the whole file, `JSON.parse`) and `checkExercise` (one exercise: errors skip it, warnings don't) build the entries the preview shows; the submit adds the importable ones with one `persist()`.
-- `js/exercise-form.js`: the create/edit form `openForm(id | null)`, a modal `<dialog>` over the current view.
+- `js/dialogs/modal.js`: `closeOnBackdrop(dialog)`, shared by the three modal dialogs: a click on the backdrop (only when the press also started there) and navigation close it; Escape closes it natively.
+- `js/dialogs/import.js`: the exercise import (SPEC §12), `openImport(done)`. `readImport` (the whole file, `JSON.parse`) and `checkExercise` (one exercise: errors skip it, warnings don't) build the entries the preview shows; the submit adds the importable ones with one `persist()`.
+- `js/dialogs/exercise-form.js`: the create/edit form `openForm(id | null)`, a modal `<dialog>` over the current view.
   - It closes on cancel, a click on the backdrop (only when the press also started on the backdrop, so a text selection dragged out of the card doesn't close it), Escape, or navigation (back button). All of these discard unsaved changes.
   - Every way of closing clears the form state `F` through the dialog's `close` event.
   - After a save it shows the exercise: it navigates to a new exercise, or re-renders the detail when an existing one was edited.
-- `js/exercise-history.js`: per-exercise history (SPEC §8.2): a summary, a BPM-over-time SVG line chart with a hover crosshair and tooltip (`mountHistory()` draws it at the container width and redraws on resize), and the entry list. Each entry has an edit button (`[data-entry]`); `exercise.js` opens the editor and then re-renders only the history card.
-- `js/log-entry.js`: the log entry editor `openEntry(entry, onChange)`, a modal dialog like the exercise form (cancel, backdrop, Escape and navigation close it without saving). Saves or deletes the entry, persists, then calls `onChange` so the caller re-renders its part.
-- `js/history.js`: the history view `renderHistory()`, and `showSession(id)` (opens it with that session expanded and scrolled into view). UI state (expanded sessions, page size, period, custom dates) is in memory only.
+- `js/views/exercise-history.js`: per-exercise history (SPEC §8.2): a summary, a BPM-over-time SVG line chart with a hover crosshair and tooltip (`mountHistory()` draws it at the container width and redraws on resize), and the entry list. Each entry has an edit button (`[data-entry]`); `exercise.js` opens the editor and then re-renders only the history card.
+- `js/dialogs/log-entry.js`: the log entry editor `openEntry(entry, onChange)`, a modal dialog like the exercise form (cancel, backdrop, Escape and navigation close it without saving). Saves or deletes the entry, persists, then calls `onChange` so the caller re-renders its part.
+- `js/views/history.js`: the history view `renderHistory()`, and `showSession(id)` (opens it with that session expanded and scrolled into view). UI state (expanded sessions, page size, period, custom dates) is in memory only.
   - Sessions: newest first, 20 at a time ("show more"). Each is a `<details>`; its items are paired with their log entries by `sessionEntries()` (entries don't name their item, so they're matched in order by exercise; leftovers are listed at the end).
   - Time per skill: `periodRange()` gives the time range; bars are drawn with plain HTML (one series in `--chart-line`, value at the bar tip, 4px rounded end, hover tooltip per row). Every skill area tag is listed, also with 0:00.
   - Neglected: first 8, "show all".
@@ -220,11 +225,11 @@ None.
 
 ## Testing without touching real data
 
-The hub server on `127.0.0.1:8000` serves the real `data/`. Run a throwaway copy instead (the port is hard-coded, so patch it):
+The hub server on `127.0.0.1:8000` serves the real `data/`. Run a throwaway copy instead (the port is the `PORT` constant, so patch it):
 
 ```sh
 S=<scratch dir>; mkdir -p $S/hubdata
-sed 's/8000), Handler/8001), Handler/' server.py > $S/test-server.py
+sed 's/^PORT = 8000/PORT = 8001/' server.py > $S/test-server.py
 HUB_SITE=$PWD/site HUB_DATA=$S/hubdata python3 -I $S/test-server.py
 ```
 

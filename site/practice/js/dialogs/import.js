@@ -1,10 +1,10 @@
 // Exercise import (SPEC §12): a JSON file of exercises, checked, previewed, and saved in one go.
 // A modal dialog like the exercise form; closing it imports nothing.
-import {doc, persist, newId, now} from './storage.js';
-import {DEFAULT_DURATION_SEC} from './config.js';
-import {findTag, tagChips} from './tags.js';
+import {doc, persist, newId, now} from '../model/storage.js';
+import {DEFAULT_DURATION_SEC} from '../model/config.js';
+import {findTag, tagChips} from '../model/tags.js';
 import {closeOnBackdrop} from './modal.js';
-import {esc, fmtDuration, parseDuration, plural} from './util.js';
+import {esc, fmtDuration, parseDuration, plural} from '../ui/util.js';
 
 const FORMAT = 'practice-exercises', VERSION = 1;
 const FIELDS = ['name', 'description', 'focusOn', 'tags', 'duration', 'bpm', 'snippet'];

@@ -6,19 +6,19 @@
 // swap, durations, remove, and optionally save it as a routine of fixed slots.
 // Neither is stored until started. A routine's review is generated each time it opens; the ad-hoc
 // draft is kept while the page stays open.
-import {doc, persist, newId, now} from './storage.js';
-import {DELETED_EXERCISE} from './config.js';
-import {exerciseById, routineById, generateSession, adHocSession, addExercise, nameAdHoc, playable, slotProblem, choicesAt, reroll, assign} from './session.js';
-import {filterSummary} from './filter.js';
+import {doc, persist, newId, now} from '../model/storage.js';
+import {DELETED_EXERCISE} from '../model/config.js';
+import {exerciseById, routineById, generateSession, adHocSession, addExercise, nameAdHoc, playable, slotProblem, choicesAt, reroll, assign} from '../model/session.js';
+import {filterSummary} from '../ui/filter.js';
 import {startSession} from './player.js';
-import {pickList} from './picker.js';
-import {esc, fmtDuration, parseDuration, plural} from './util.js';
+import {pickList} from '../ui/picker.js';
+import {esc, fmtDuration, parseDuration, plural} from '../ui/util.js';
 
-/** @typedef {import('./types.js').Session} Session */
+/** @typedef {import('../model/types.js').Session} Session */
 
 /** @type {Session | null} */
 let planned = null, adhoc = null;
-/** @type {import('./types.js').Routine | null} */
+/** @type {import('../model/types.js').Routine | null} */
 let routine = null;
 // Items whose planned duration was edited here: re-roll and swap keep it.
 const edited = new Set();

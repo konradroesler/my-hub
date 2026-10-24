@@ -1,11 +1,11 @@
 // Tag filters (SPEC §4.4 TagFilter): matching, and the filter editor used by the library filter and
 // by routine filter slots. The editor shows the filter's tags as chips and adds tags by searching,
 // so the ~30 tags of the scheme don't all sit on the page.
-import {TAGS, tagById, tagClass, dimensionOf, searchTags} from './tags.js';
+import {TAGS, tagById, tagClass, dimensionOf, searchTags} from '../model/tags.js';
 import {esc} from './util.js';
 
-/** @typedef {import('./types.js').TagFilter} TagFilter */
-/** @typedef {import('./types.js').Exercise} Exercise */
+/** @typedef {import('../model/types.js').TagFilter} TagFilter */
+/** @typedef {import('../model/types.js').Exercise} Exercise */
 
 /** @returns {TagFilter} */
 export const emptyFilter = () => ({allOf: [], anyOf: [], noneOf: []});

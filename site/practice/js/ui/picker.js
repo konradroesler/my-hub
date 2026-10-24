@@ -1,12 +1,12 @@
 // Exercise picker: a searchable list of exercises to choose from, used by the routine editor
 // (add, fix slot) and the session review (swap, add). Archived exercises are never offered:
 // they would never be played (SPEC §6.2).
-import {doc} from './storage.js';
-import {matchesSearch} from './library.js';
-import {tagChips} from './tags.js';
+import {doc} from '../model/storage.js';
+import {matchesSearch} from '../views/library.js';
+import {tagChips} from '../model/tags.js';
 import {esc, fmtDuration, byName} from './util.js';
 
-/** @typedef {import('./types.js').Exercise} Exercise */
+/** @typedef {import('../model/types.js').Exercise} Exercise */
 
 /**
  * HTML rows for the non-archived exercises matching `query` (or only `among`, if given), sorted by

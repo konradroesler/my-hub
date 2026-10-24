@@ -2,8 +2,8 @@
 // sessions with their log entries (SPEC §4.6). No UI here; the player is player.js.
 import {doc, newId, now} from './storage.js';
 import {DELETED_EXERCISE} from './config.js';
-import {matchesFilter, isValidSlotFilter} from './filter.js';
-import {fmtDate, fmtDuration} from './util.js';
+import {matchesFilter, isValidSlotFilter} from '../ui/filter.js';
+import {fmtDate, fmtDuration} from '../ui/util.js';
 
 /** @typedef {import('./types.js').Session} Session */
 /** @typedef {import('./types.js').SessionItem} SessionItem */

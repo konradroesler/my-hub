@@ -1,10 +1,10 @@
 // Exercise library list (SPEC §5.1): search, tag filter, archived toggle; import (SPEC §12).
-import {doc} from './storage.js';
-import {tagChips} from './tags.js';
-import {emptyFilter, matchesFilter, isEmptyFilter, filterEditor, bindFilterEditor} from './filter.js';
-import {openForm} from './exercise-form.js';
-import {openImport} from './import.js';
-import {esc, fmtDuration, byName, plural} from './util.js';
+import {doc} from '../model/storage.js';
+import {tagChips} from '../model/tags.js';
+import {emptyFilter, matchesFilter, isEmptyFilter, filterEditor, bindFilterEditor} from '../ui/filter.js';
+import {openForm} from '../dialogs/exercise-form.js';
+import {openImport} from '../dialogs/import.js';
+import {esc, fmtDuration, byName, plural} from '../ui/util.js';
 
 // UI state only; not persisted.
 const filter = emptyFilter();

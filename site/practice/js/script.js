@@ -1,11 +1,11 @@
-// Entry point: theme and routing. Data lives in storage.js (see ../SPEC.md, ../PROGRESS.md).
-import {renderLibrary} from './library.js';
-import {renderExercise} from './exercise.js';
-import {renderRoutines} from './routines.js';
-import {renderRoutine} from './routine.js';
-import {renderReview, renderAdHoc} from './review.js';
-import {renderPlayer, renderBanner} from './player.js';
-import {renderHistory} from './history.js';
+// Entry point: theme and routing. Data lives in model/storage.js (see ../SPEC.md, ../PROGRESS.md).
+import {renderLibrary} from './views/library.js';
+import {renderExercise} from './views/exercise.js';
+import {renderRoutines} from './views/routines.js';
+import {renderRoutine} from './views/routine.js';
+import {renderReview, renderAdHoc} from './views/review.js';
+import {renderPlayer, renderBanner} from './views/player.js';
+import {renderHistory} from './views/history.js';
 
 initTheme($('theme'));
 

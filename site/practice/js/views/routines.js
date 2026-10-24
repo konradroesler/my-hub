@@ -1,9 +1,9 @@
 // Routine list (SPEC §6.1): every routine with its length; "+ new routine" opens the editor, and
 // "build a session" the ad-hoc session builder (SPEC §6.3, review.js).
-import {doc} from './storage.js';
-import {routineDuration, fmtEstimate} from './session.js';
+import {doc} from '../model/storage.js';
+import {routineDuration, fmtEstimate} from '../model/session.js';
 import {newRoutine} from './routine.js';
-import {esc, byName, plural} from './util.js';
+import {esc, byName, plural} from '../ui/util.js';
 
 export function renderRoutines() {
 	const routines = [...doc.routines].sort(byName);

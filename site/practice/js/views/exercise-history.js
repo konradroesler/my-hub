@@ -1,7 +1,7 @@
 // Per-exercise practice history (SPEC §8.2): log entries plus a BPM-over-time chart. Each entry
 // has an edit button ([data-entry]); exercise.js opens the editor (log-entry.js) for it.
-import {doc} from './storage.js';
-import {esc, fmtDuration, fmtDate, plural} from './util.js';
+import {doc} from '../model/storage.js';
+import {esc, fmtDuration, fmtDate, plural} from '../ui/util.js';
 
 /** HTML for the history card's content; call mountHistory(el) after inserting it. */
 export function exerciseHistory(ex) {

@@ -1,13 +1,13 @@
 // Log entry editor (SPEC §8.3): note, BPM reached and duration, or delete the entry. A modal
 // dialog like the exercise form: cancel, a click on the backdrop, Escape and navigation close it
 // without saving. Used by the history view and the per-exercise history.
-import {doc, persist} from './storage.js';
-import {exerciseById} from './session.js';
-import {DELETED_EXERCISE} from './config.js';
+import {doc, persist} from '../model/storage.js';
+import {exerciseById} from '../model/session.js';
+import {DELETED_EXERCISE} from '../model/config.js';
 import {closeOnBackdrop} from './modal.js';
-import {esc, fmtDuration, parseDuration, fmtDateTime} from './util.js';
+import {esc, fmtDuration, parseDuration, fmtDateTime} from '../ui/util.js';
 
-/** @typedef {import('./types.js').LogEntry} LogEntry */
+/** @typedef {import('../model/types.js').LogEntry} LogEntry */
 
 // The entry being edited and what to call after it changed.
 /** @type {{entry: LogEntry, onChange: () => void} | null} */

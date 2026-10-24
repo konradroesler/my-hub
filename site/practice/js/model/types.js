@@ -1,5 +1,5 @@
 // Data shapes of the practice app (SPEC §4), as JSDoc typedefs only; this module exports nothing.
-// Use from other modules with e.g. /** @typedef {import('./types.js').Exercise} Exercise */
+// Use from other modules with e.g. /** @typedef {import('../model/types.js').Exercise} Exercise */
 // Conventions: ids are UUID v4 from crypto.randomUUID(), never changed or reused (except tag ids,
 // which are fixed by the tagging scheme); timestamps are
 // ISO 8601 UTC strings ("2026-10-20T14:57:00Z"); durations are integer seconds; tempo is integer BPM.

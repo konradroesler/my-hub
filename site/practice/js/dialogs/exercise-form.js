@@ -1,13 +1,13 @@
 // Exercise create/edit form (SPEC §5.1, §5.2), shown as a modal dialog over the current view.
 // Cancel, a click on the backdrop, Escape and navigation (back button) all close the dialog
 // without saving. The snippet is typed as ABC text; there is no preview.
-import {doc, persist, newId, now} from './storage.js';
-import {DEFAULT_DURATION_SEC} from './config.js';
-import {TAGS, DIMENSIONS, tagClass, tagById} from './tags.js';
+import {doc, persist, newId, now} from '../model/storage.js';
+import {DEFAULT_DURATION_SEC} from '../model/config.js';
+import {TAGS, DIMENSIONS, tagClass, tagById} from '../model/tags.js';
 import {closeOnBackdrop} from './modal.js';
-import {esc} from './util.js';
+import {esc} from '../ui/util.js';
 
-/** @typedef {import('./types.js').Exercise} Exercise */
+/** @typedef {import('../model/types.js').Exercise} Exercise */
 
 // The open form.
 /** @type {{isNew: boolean, draft: Exercise, dirty: boolean} | null} */

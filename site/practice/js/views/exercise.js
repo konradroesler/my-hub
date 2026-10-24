@@ -1,13 +1,13 @@
 // Exercise detail view (SPEC §5.1), "practise this now", archive and deletion (SPEC §5.3).
-import {doc, persist, now} from './storage.js';
-import {tagChips} from './tags.js';
+import {doc, persist, now} from '../model/storage.js';
+import {tagChips} from '../model/tags.js';
 import {exerciseHistory, mountHistory} from './exercise-history.js';
-import {openForm} from './exercise-form.js';
-import {showSnippet} from './snippet.js';
-import {exerciseById, adHocSession} from './session.js';
+import {openForm} from '../dialogs/exercise-form.js';
+import {showSnippet} from '../ui/snippet.js';
+import {exerciseById, adHocSession} from '../model/session.js';
 import {startSession} from './player.js';
-import {openEntry} from './log-entry.js';
-import {esc, fmtDuration, plural, list} from './util.js';
+import {openEntry} from '../dialogs/log-entry.js';
+import {esc, fmtDuration, plural, list} from '../ui/util.js';
 
 let current = null;
 

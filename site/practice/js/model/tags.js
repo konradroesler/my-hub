@@ -1,7 +1,7 @@
 // Tags (SPEC §4.2, §11): the fixed tagging scheme from config.js, with lookups, search and chips.
 // Tags aren't stored; exercises and routine filters refer to them by id.
 import {TAG_SCHEME} from './config.js';
-import {esc} from './util.js';
+import {esc} from '../ui/util.js';
 
 /** @typedef {import('./types.js').Tag} Tag */
 

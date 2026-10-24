@@ -2,22 +2,22 @@
 // exercise or a tag filter, with an optional duration override; the estimated total; adding
 // exercises and filter slots; editing a filter slot and fixing it to one of its candidates.
 // Every change is saved at once. Also start (via the session review), duplicate and delete.
-import {doc, persist, newId, now} from './storage.js';
-import {exerciseById, routineById, slotProblem, slotEstimate, routineDuration, fmtEstimate, candidates, identicalFilters} from './session.js';
-import {emptyFilter, filterEditor, bindFilterEditor, filterSummary, isValidSlotFilter} from './filter.js';
-import {pickList} from './picker.js';
-import {esc, fmtDuration, parseDuration, plural} from './util.js';
+import {doc, persist, newId, now} from '../model/storage.js';
+import {exerciseById, routineById, slotProblem, slotEstimate, routineDuration, fmtEstimate, candidates, identicalFilters} from '../model/session.js';
+import {emptyFilter, filterEditor, bindFilterEditor, filterSummary, isValidSlotFilter} from '../ui/filter.js';
+import {pickList} from '../ui/picker.js';
+import {esc, fmtDuration, parseDuration, plural} from '../ui/util.js';
 
-/** @typedef {import('./types.js').Routine} Routine */
+/** @typedef {import('../model/types.js').Routine} Routine */
 
-/** @typedef {import('./types.js').Slot} Slot */
+/** @typedef {import('../model/types.js').Slot} Slot */
 
 /** @type {Routine | null} */
 let current = null;
 let focusName = false;
 // The open slot panel: editing the tags and label of a filter slot (slotId null: a new one), or
 // fixing a filter slot to one of its candidates. One at a time; closed by any other slot change.
-/** @type {{mode: 'filter', slotId: string | null, filter: import('./types.js').TagFilter, label: string, error: string} | {mode: 'fix', slotId: string} | null} */
+/** @type {{mode: 'filter', slotId: string | null, filter: import('../model/types.js').TagFilter, label: string, error: string} | {mode: 'fix', slotId: string} | null} */
 let panel = null;
 
 /** Creates an empty routine and opens it with its name selected for typing. */

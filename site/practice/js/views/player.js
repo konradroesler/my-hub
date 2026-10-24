@@ -3,15 +3,15 @@
 // The session is saved when it starts, when each item ends, on pause and on stop (SPEC §7.5), and
 // also every CHECKPOINT_SEC while running and when the page is hidden, so a reload can resume it
 // (SPEC §7.4). A session opened that way, or left by navigating away, is paused until resumed.
-import {doc, persist, now} from './storage.js';
-import {DELETED_EXERCISE, CHECKPOINT_SEC} from './config.js';
-import {showSnippet} from './snippet.js';
-import {exerciseById, routineById, sessionById, activeSession, playable, itemName, endItem, stopSession} from './session.js';
+import {doc, persist, now} from '../model/storage.js';
+import {DELETED_EXERCISE, CHECKPOINT_SEC} from '../model/config.js';
+import {showSnippet} from '../ui/snippet.js';
+import {exerciseById, routineById, sessionById, activeSession, playable, itemName, endItem, stopSession} from '../model/session.js';
 import {showSession} from './history.js';
-import {esc, fmtDuration} from './util.js';
+import {esc, fmtDuration} from '../ui/util.js';
 
-/** @typedef {import('./types.js').Session} Session */
-/** @typedef {import('./types.js').SessionItem} SessionItem */
+/** @typedef {import('../model/types.js').Session} Session */
+/** @typedef {import('../model/types.js').SessionItem} SessionItem */
 
 // The session being played. The current item's time is elapsedMs plus, while running, the time
 // since `since` (a Date.now() value; null while paused). itemStartedAt is when the item began,
