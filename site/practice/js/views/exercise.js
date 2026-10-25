@@ -1,6 +1,7 @@
 // Exercise detail view (SPEC §5.1), "practise this now", archive and deletion (SPEC §5.3).
 import {doc, persist, now} from '../model/storage.js';
 import {tagChips} from '../model/tags.js';
+import {describeTools} from '../tools/registry.js';
 import {exerciseHistory, mountHistory} from './exercise-history.js';
 import {openForm} from '../dialogs/exercise-form.js';
 import {showSnippet} from '../ui/snippet.js';
@@ -22,6 +23,7 @@ export function renderExercise(id) {
 		return leave;
 	}
 
+	const tools = describeTools(ex.tools);
 	$('exDetail').innerHTML = `
 		<div class="titlerow">
 			<h2>${esc(ex.name)}</h2>
@@ -34,6 +36,7 @@ export function renderExercise(id) {
 		<div class="facts">
 			<span><span class="group">duration</span> <b>${fmtDuration(ex.defaultDurationSec)}</b></span>
 			${ex.suggestedBpm ? `<span><span class="group">bpm</span> <b>${ex.suggestedBpm}</b></span>` : ''}
+			${tools ? `<span><span class="group">tools</span> <b>${esc(tools)}</b></span>` : ''}
 		</div>
 		<p class="error" id="exError" hidden></p>
 		<div class="controls">

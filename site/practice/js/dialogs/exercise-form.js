@@ -4,6 +4,7 @@
 import {doc, persist, newId, now} from '../model/storage.js';
 import {DEFAULT_DURATION_SEC} from '../model/config.js';
 import {TAGS, DIMENSIONS, tagClass, tagById} from '../model/tags.js';
+import {TOOLS} from '../tools/registry.js';
 import {closeOnBackdrop} from './modal.js';
 import {esc} from '../ui/util.js';
 
@@ -21,7 +22,7 @@ export function openForm(id) {
 	F = {
 		isNew: !ex,
 		draft: ex ? structuredClone(ex) : {
-			id: newId(), name: '', description: '', focusOn: [''], tagIds: [], snippet: '',
+			id: newId(), name: '', description: '', focusOn: [''], tagIds: [], snippet: '', tools: {},
 			defaultDurationSec: DEFAULT_DURATION_SEC, suggestedBpm: null, archived: false, createdAt: '', updatedAt: '',
 		},
 		dirty: false,
@@ -36,6 +37,7 @@ export function openForm(id) {
 	$('fSnippet').value = d.snippet;
 	renderFocus();
 	renderTagPicker();
+	renderTools();
 	showErrors([]);
 	dialog.showModal();
 	dialog.scrollTop = 0;
@@ -109,6 +111,38 @@ $('fTags').addEventListener('click', e => {
 	renderTagPicker();
 });
 
+// --- tools ------------------------------------------------------------------
+// One checkbox per practice tool (SPEC §13): checked tools open at item start, with the settings
+// below the checkbox. An unchecked tool's fields are only hidden, so unticking and ticking keeps them.
+function renderTools() {
+	$('fTools').innerHTML = TOOLS.map(t => {
+		const on = t.id in F.draft.tools;
+		return `
+		<div class="tooldefault" data-tooldef="${t.id}">
+			<label class="check"><input type="checkbox" data-tool-on${on ? ' checked' : ''}> ${esc(t.label)}</label>
+			<div class="toolfields" ${on ? '' : 'hidden'}>${t.formFields(F.draft.tools[t.id] ?? {})}</div>
+		</div>`;
+	}).join('');
+}
+
+$('fTools').addEventListener('change', e => {
+	const box = e.target.closest('[data-tool-on]');
+	if (box) box.closest('[data-tooldef]').querySelector('.toolfields').hidden = !box.checked;
+});
+
+// The checked tools' settings, read and validated by each tool.
+function readTools(errors) {
+	const tools = {};
+	for (const t of TOOLS) {
+		const el = $('fTools').querySelector(`[data-tooldef="${t.id}"]`);
+		if (!el.querySelector('[data-tool-on]').checked) continue;
+		const r = t.validate(t.readForm(el.querySelector('.toolfields')));
+		errors.push(...r.errors.map(e => `${t.label}: ${e}`));
+		if (r.settings) tools[t.id] = r.settings;
+	}
+	return tools;
+}
+
 // --- save / cancel ----------------------------------------------------------
 // Empty → null; anything else must be a whole number (checked by the caller).
 const numberOrNull = el => el.validity.badInput ? NaN : el.value.trim() === '' ? null : Number(el.value);
@@ -130,6 +164,8 @@ $('exForm').addEventListener('submit', e => {
 	const bpm = numberOrNull($('fBpm'));
 	if (bpm !== null && !(isWhole(bpm) && bpm > 0)) errors.push('bpm must be a positive whole number');
 
+	const tools = readTools(errors);
+
 	showErrors(errors);
 	if (errors.length) return;
 
@@ -142,6 +178,7 @@ $('exForm').addEventListener('submit', e => {
 		defaultDurationSec: min * 60 + sec,
 		suggestedBpm: bpm,
 		snippet: $('fSnippet').value.trim(),
+		tools,  // only known tools; ids of removed tools are dropped
 		updatedAt: t,
 	});
 	const i = doc.exercises.findIndex(ex => ex.id === d.id);

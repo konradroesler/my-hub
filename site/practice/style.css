@@ -702,8 +702,13 @@ input[type=date] {
 }
 
 .improw .tags,
+.imptools,
 .impnotes {
 	grid-column: 1 / -1;
+}
+
+.imptools {
+	font-size: .85rem;
 }
 
 .impnotes {
@@ -744,6 +749,20 @@ input[type=date] {
 .listrow input[type=text] {
 	flex: 1;
 	min-width: 0;
+}
+
+/* the form's default tools: a checkbox per tool, its settings indented below it when ticked */
+.tooldefault + .tooldefault {
+	margin-top: 6px;
+}
+
+.toolfields {
+	margin: 4px 0 4px 26px;
+}
+
+.toolfields .hint,
+#fTools + .hint {
+	margin: 4px 0 0;
 }
 
 /* the form's tag picker: one group per dimension of the scheme */

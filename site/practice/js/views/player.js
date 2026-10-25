@@ -203,7 +203,7 @@ function renderItem() {
 	const {session, item} = P;
 	const items = playable(session), i = items.indexOf(item);
 	const ex = exerciseById(item.exerciseId);
-	tools.load({suggestedBpm: ex?.suggestedBpm ?? null});
+	tools.load({suggestedBpm: ex?.suggestedBpm ?? null}, ex?.tools ?? {});
 	const next = items[i + 1];
 	$('plMain').innerHTML = `
 		<div class="plhead">

@@ -4,15 +4,16 @@ import {doc, persist, newId, now} from '../model/storage.js';
 import {DEFAULT_DURATION_SEC} from '../model/config.js';
 import {findTag, tagChips} from '../model/tags.js';
 import {closeOnBackdrop} from './modal.js';
-import {esc, fmtDuration, parseDuration, plural} from '../ui/util.js';
+import {esc, fmtDuration, parseDuration, plural, isObject} from '../ui/util.js';
+import {checkTools, describeTools} from '../tools/registry.js';
 
 const FORMAT = 'practice-exercises', VERSION = 1;
-const FIELDS = ['name', 'description', 'focusOn', 'tags', 'duration', 'bpm', 'snippet'];
+const FIELDS = ['name', 'description', 'focusOn', 'tags', 'duration', 'bpm', 'snippet', 'tools'];
 
 /**
  * One exercise of the input: `exercise` holds the checked fields if it can be imported.
  * @typedef {{label: string, errors: string[], warnings: string[], duplicate?: boolean,
- *   exercise?: {name: string, description: string, focusOn: string[], tagIds: string[], defaultDurationSec: number, suggestedBpm: number | null, snippet: string}}} Entry
+ *   exercise?: {name: string, description: string, focusOn: string[], tagIds: string[], defaultDurationSec: number, suggestedBpm: number | null, snippet: string, tools: {[toolId: string]: object}}}} Entry
  */
 
 // The checked input: an error for the whole input, or one entry per exercise; null while empty.
@@ -63,7 +64,6 @@ function readImport(text) {
 /** @returns {Entry} */
 function checkExercise(raw, i) {
 	const errors = [], warnings = [];
-	const isObject = v => v != null && typeof v === 'object' && !Array.isArray(v);
 	const name = typeof raw?.name === 'string' ? raw.name.trim() : '';
 	const label = name || `exercise ${i + 1}`;
 	if (!isObject(raw)) return {label, errors: ['not an object'], warnings};
@@ -100,11 +100,15 @@ function checkExercise(raw, i) {
 	if (typeof raw.snippet === 'string') snippet = raw.snippet.trim();
 	else if (raw.snippet != null) warnings.push("snippet isn't text; left out");
 
+	// Unknown tools and invalid tool settings are errors, not warnings (SPEC §12.3).
+	const tools = checkTools(raw.tools);
+	errors.push(...tools.errors.map(e => `tools: ${e}`));
+
 	const extra = Object.keys(raw).filter(k => !FIELDS.includes(k));
 	if (extra.length) warnings.push(`unknown ${extra.length > 1 ? 'fields' : 'field'} ignored: ${extra.join(', ')}`);
 
 	if (errors.length) return {label, errors, warnings};
-	return {label, errors, warnings, exercise: {name, description, focusOn, tagIds, defaultDurationSec: sec, suggestedBpm: bpm, snippet}};
+	return {label, errors, warnings, exercise: {name, description, focusOn, tagIds, defaultDurationSec: sec, suggestedBpm: bpm, snippet, tools: tools.tools}};
 }
 
 // Choosing another file replaces the previous one.
@@ -146,6 +150,7 @@ function render() {
 			<span class="exname">${esc(e.label)}</span>
 			<span class="exmeta">${status}${e.exercise ? `<span class="dur">${fmtDuration(e.exercise.defaultDurationSec)}</span>` : ''}</span>
 			${e.exercise?.tagIds.length ? `<span class="tags">${tagChips(e.exercise.tagIds)}</span>` : ''}
+			${e.exercise && Object.keys(e.exercise.tools).length ? `<span class="imptools"><span class="group">tools</span> ${esc(describeTools(e.exercise.tools))}</span>` : ''}
 			${notes ? `<ul class="impnotes">${notes}</ul>` : ''}
 		</div>`;
 	}).join('');
@@ -163,7 +168,7 @@ $('impForm').addEventListener('submit', e => {
 	const t = now();
 	for (const {exercise: x} of entries) {
 		doc.exercises.push({
-			id: newId(), name: x.name, description: x.description, focusOn: x.focusOn, tagIds: x.tagIds, snippet: x.snippet,
+			id: newId(), name: x.name, description: x.description, focusOn: x.focusOn, tagIds: x.tagIds, snippet: x.snippet, tools: x.tools,
 			defaultDurationSec: x.defaultDurationSec, suggestedBpm: x.suggestedBpm, archived: false, createdAt: t, updatedAt: t,
 		});
 	}

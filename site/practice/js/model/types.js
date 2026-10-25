@@ -7,7 +7,7 @@
 /**
  * Root of the app's data, stored as data.practice in the hub's data.json.
  * @typedef {object} DataDocument
- * @property {4} schemaVersion  1 had a `tags` array of user-made tags, 1 and 2 had PDF attachments instead of a snippet, 1–3 had start/target/current bpm (migrated in storage.js)
+ * @property {5} schemaVersion  1 had a `tags` array of user-made tags, 1 and 2 had PDF attachments instead of a snippet, 1–3 had start/target/current bpm, 1–4 had no tools (migrated in storage.js)
  * @property {Exercise[]} exercises
  * @property {Routine[]} routines
  * @property {Session[]} sessions
@@ -33,6 +33,9 @@
  * @property {number} defaultDurationSec  > 0; used when a routine slot doesn't override it
  * @property {number | null} suggestedBpm  a conservative practice tempo; null when BPM is not meaningful
  * @property {boolean} archived  hidden by default and never randomly selected
+ * @property {{[toolId: string]: object}} tools  practice tools (SPEC §13) opened at item start, by ToolDef id,
+ *   each with its default settings: only the fields that differ from the tool's own defaults, so {} is valid.
+ *   E.g. {metronome: {beatsPerBar: 3}}. The metronome's tempo is suggestedBpm, never stored here.
  * @property {string} createdAt
  * @property {string} updatedAt
  */

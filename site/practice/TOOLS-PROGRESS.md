@@ -8,7 +8,7 @@ Work log for [TODO.md](TODO.md). Newest step last. File descriptions are in PROG
 |---|---|---|
 | 1 | Restructure js/ | done |
 | 2 | Audio core, tools host and metronome | done |
-| 3 | Tool defaults per exercise | not started |
+| 3 | Tool defaults per exercise | done |
 | 4 | Drone | not started |
 | 5 | Playback for transcription | not started |
 | 6 | Chord progression player | not started |
@@ -50,6 +50,24 @@ Work log for [TODO.md](TODO.md). Newest step last. File descriptions are in PROG
   - SPEC: the tools section is §13; §7.1 lists the tools under the controls; §1 lists Web Audio and Workers.
 - **Tested** (throwaway server, Chromium): scheduler alone at 20/60/120/200/300 bpm, every interval exactly 60/bpm (error < 1e-15) and each beat handed out ≥ 50 ms ahead; 3 runs × 30 random tempo changes: every interval on the new grid or placed right at the change, none doubled, none after stop. In the app: tempo change while playing, pause/resume (space and button), stop with a click queued (cancelled), close via chip (fade + disconnect), volume ramp and restore, auto-advance (stops and closes, same host node), reload (paused, nothing open), leave → banner → resume (no tools), session stop, context suspended after leaving. Click buffers: peak 0.9/0.6, start and end at 0. No console errors. Light and dark, 1100 px (one line) and 375 px (two lines, no horizontal scroll).
 - **Not done / known issues:** a background tab wasn't tested directly (the Worker ticks it). The completed-session path uses the same teardown as stop but wasn't run with the metronome. `loadSample()` is untested.
+
+## Step 3: tool defaults per exercise
+
+- **Built:** exercise form "tools" row (checkbox per tool, metronome: beats per bar below it when ticked), detail facts line "tools metronome 3/bar", import field `"tools"` (shown in the preview), and the player opens the exercise's default tools at every item start (silent). SPEC §4.1, §4.3, §5.1, §5.2, §12, §13.2, §13.3 updated.
+- **Interfaces:**
+  - `ToolDef` gained (in `registry.js`): `formFields(settings) → html` (controls marked `data-tf`), `readForm(el) → raw settings`, `validate(raw) → {settings?, errors: string[]}` (`settings` only without errors, stripped to non-default fields, so `{}` = defaults; used by form and import), `describe(settings) → string` ("" for defaults).
+  - `registry.js`: `checkTools(raw) → {tools?, errors}` (null/undefined → `{}`; non-object, unknown id or invalid settings → errors, prefixed with the tool id; `tools` in chip order). `describeTools(tools) → "metronome 3/bar · …"` (unknown ids skipped; "" if none known).
+  - `ui/util.js`: `isObject(v)` (moved out of `import.js`, so tools can use it without a registry ↔ tool import cycle).
+  - Player: `tools.load({suggestedBpm}, ex?.tools ?? {})`.
+  - Form: `#fTools` holds `[data-tooldef=<id>]` blocks with `[data-tool-on]` checkbox and `.toolfields`.
+- **Data:** `schemaVersion` 5; `Exercise.tools: {[toolId]: settings}`. Migration 4 → 5 adds `tools: {}` to every exercise. New and imported exercises get `tools`. Metronome settings: `{beatsPerBar?: 1–12}` (4 is left out); `bpm` is rejected with a hint (tempo = `suggestedBpm`).
+- **Decisions:**
+  - **Auto-start (asked, answered by the user):** default tools open silent; nothing starts by itself. Recorded in SPEC §13.2.
+  - Import: invalid tool settings (bad value, unknown setting) are errors too, not just unknown tool ids, so a typo doesn't silently turn into the defaults.
+  - Unchecking a tool in the form only hides its fields; the settings aren't saved. Unknown tool ids in stored data are ignored (host, detail) and dropped when the form saves.
+  - Validation returns only non-default fields, so changing a tool's default later changes every exercise that didn't override it.
+- **Tested** (throwaway server, Chromium): migration of a version 4 document (other top-level key intact); form: tick + 3/bar, re-open shows it, 4 → `{metronome: {}}`, untick → `{}`, new exercise, unknown id dropped on save; `checkTools` with 13 valid/invalid inputs; import with valid, `{}`, unknown id, bad value, non-object and missing `tools` (preview and saved data); player: item 1 opens metronome at 3/bar and the suggested 96 bpm, silent; play; auto-advance closes it and opens item 2's defaults; reload mid-session opens paused with defaults, silent. Detail with only an unknown id shows no tools line. Form and detail in light and dark at 375 px, no horizontal scroll. No console errors (favicon 404 only).
+- **Not done / known issues:** the form's metronome field is a select, so its validation error path is only reachable from import. Step 4 must add `formFields/readForm/validate/describe` to the drone.
 
 ## Open questions
 

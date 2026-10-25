@@ -24,5 +24,7 @@ export const daysBetween = (a, b) => Math.round((startOfDay(b) - startOfDay(a)) 
 
 export const byName = (a, b) => a.name.localeCompare(b.name, undefined, {sensitivity: 'base'});
 export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+// a plain object (not null, not an array), e.g. a parsed JSON object
+export const isObject = v => v != null && typeof v === 'object' && !Array.isArray(v);
 // "A", "A and B", "A, B and C"
 export const list = names => names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1);

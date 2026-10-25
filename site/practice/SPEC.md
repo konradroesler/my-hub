@@ -91,7 +91,7 @@ The shapes below are written as JSDoc-style types in TypeScript notation for rea
 
 ```ts
 type DataDocument = {
-  schemaVersion: 4;
+  schemaVersion: 5;
   exercises: Exercise[];
   routines: Routine[];
   sessions: Session[];
@@ -99,7 +99,7 @@ type DataDocument = {
 };
 ```
 
-An empty document has `schemaVersion: 4` and empty arrays.
+An empty document has `schemaVersion: 5` and empty arrays.
 
 Older documents are migrated on load, one version after the other, and saved.
 
@@ -108,6 +108,8 @@ Older documents are migrated on load, one version after the other, and saved.
 **Version 2** (and 1) gave each exercise PDF attachments (`attachments: {fileName, label}[]` and a counter `nextAttachmentNumber`) instead of a snippet. On load, both fields are removed and each exercise gets `snippet: ""`. The PDF files are not deleted and not converted; they stay in `attachments/` (§3.1).
 
 **Version 3** (and older) gave each exercise `tempo: {startBpm, targetBpm, currentBpm} | null` instead of `suggestedBpm`. On load, `suggestedBpm` becomes the lowest of the three values that are set, or `null` if none is, and `tempo` is removed.
+
+**Version 4** (and older) had no `tools` in exercises. On load, every exercise gets `tools: {}`.
 
 **Conventions:**
 - **IDs:** every entity has an `id`, which is a UUID v4 string from `crypto.randomUUID()`. IDs never change and are never reused. Tags are the exception (§4.2).
@@ -144,6 +146,7 @@ type Exercise = {
   defaultDurationSec: number;     // > 0; used when a routine slot doesn't override it
   suggestedBpm: number | null;    // a conservative practice tempo; null where BPM is not meaningful
   archived: boolean;              // archived exercises are hidden by default and never randomly selected
+  tools: {[toolId: string]: object}; // practice tools opened at item start, with their default settings; {} for none
   createdAt: string;
   updatedAt: string;
 };
@@ -155,6 +158,8 @@ type Exercise = {
 - It is part of the exercise's main card, below the focus-on points, under the label "snippet"; never a separate card.
 - Notes are not interactive: clicking them does nothing.
 - If abcjs isn't available or throws, the ABC text is shown instead, with the hint "couldn't draw this snippet".
+
+**Tools.** The practice tools (§13) that open in the player when the exercise's item starts, keyed by tool id (`"metronome"`). A key present means "open at item start"; its value holds the tool's default settings, only the fields that differ from the tool's own defaults, so `{}` is valid. The settings of each tool are listed in its section of §13. Example: `{"metronome": {"beatsPerBar": 3}}`. The metronome's tempo is never stored here: it is always `suggestedBpm`. A tool id the app doesn't know is ignored and dropped when the exercise is next saved.
 
 ### 4.4 Routine and Slot
 
@@ -251,7 +256,7 @@ A log entry MUST be written whenever an item ends with `actualDurationSec > 0`, 
 ### 5.1 Features
 - **List view.** Show name, tags (as chips coloured by dimension), default duration, and whether the exercise has a snippet. Archived exercises are hidden unless a toggle is on.
 - **Filter and search.** Free-text search over name, description, and focusOn. A tag filter uses the same `allOf/anyOf/noneOf` semantics as routine slots. Tags are added to the filter by searching (by value or dimension name), not picked from a list of all tags, so they don't clutter the page; the filter shows only the tags it uses. Routine filter slots (§6.1) use the same editor.
-- **Detail view.** Show all fields, the snippet drawn as sheet music (§4.3) in the main card, the suggested BPM, and a per-exercise practice history (§8). Below the snippet, the detail view lists what abcjs couldn't read in it (abcjs's warnings, as plain text), so mistakes can be found and fixed in the form.
+- **Detail view.** Show all fields, the snippet drawn as sheet music (§4.3) in the main card, the suggested BPM, the default tools with their non-default settings (e.g. "tools metronome 3/bar"), and a per-exercise practice history (§8). Below the snippet, the detail view lists what abcjs couldn't read in it (abcjs's warnings, as plain text), so mistakes can be found and fixed in the form.
 - **Create and edit form.** Fields:
   - name (required)
   - description
@@ -260,6 +265,7 @@ A log entry MUST be written whenever an item ends with `actualDurationSec > 0`, 
   - default duration (required; input as minutes and seconds)
   - suggested BPM (optional)
   - snippet (a plain, monospaced `<textarea>` for ABC text). There is no preview and no interactive editor; the result is seen in the detail view after saving.
+  - tools: one checkbox per practice tool (§13), meaning "open by default". A ticked tool shows its default settings below it (the metronome: beats per bar). Unticking hides them; they are not saved.
 
   The form (create and edit) is a modal dialog over the current page, which is dimmed behind a translucent backdrop. Cancel, a click outside the dialog, or Escape closes it and discards unsaved changes; the backdrop makes leaving the form a deliberate action. Saving writes `data.json` once (§3.2).
 - **Practise this now.** Generates an ad-hoc session with just this exercise and starts the player with it. From then on it behaves like any other session: it is stored, can be resumed, and its log entry references it.
@@ -270,6 +276,7 @@ A log entry MUST be written whenever an item ends with `actualDurationSec > 0`, 
 - `defaultDurationSec` must be greater than 0.
 - `suggestedBpm` must be a positive integer or null.
 - `focusOn` entries are trimmed, and empty entries are dropped.
+- `tools` holds only known tools, each with settings that are valid for that tool (§13); settings equal to the tool's defaults are left out.
 - `snippet` is trimmed; empty means no snippet. It is not validated: abcjs draws what it can read, and the detail view shows its warnings (§5.1).
 
 ### 5.3 Deletion rules
@@ -433,7 +440,8 @@ Exercises can be imported in bulk from a JSON file. The import checks every exer
       "tags": ["tone", "long tones", "beginner", "flute"],
       "duration": "5:00",
       "bpm": 60,
-      "snippet": "X:1\nL:1/1\nK:C\nC | G | c |]"
+      "snippet": "X:1\nL:1/1\nK:C\nC | G | c |]",
+      "tools": {"metronome": {"beatsPerBar": 3}}
     }
   ]
 }
@@ -448,6 +456,7 @@ Exercises can be imported in bulk from a JSON file. The import checks every exer
 | `duration` | no | `"m:ss"`, `"h:mm:ss"` or a number of seconds; must be longer than 0. Without it, the default duration of new exercises is used. |
 | `bpm` | no | The suggested BPM: a positive whole number. |
 | `snippet` | no | String in ABC notation (§4.3), with lines separated by `\n`; trimmed. |
+| `tools` | no | Object of the tools that open by default, as `Exercise.tools` (§4.3): tool id → settings object (`{}` for the defaults). |
 
 - `format` and `version` are optional; if present they must be `"practice-exercises"` and `1`.
 - The top level may also be just the array of exercises.
@@ -459,11 +468,11 @@ Exercises can be imported in bulk from a JSON file. The import checks every exer
 
 ### 12.3 Validation and preview
 Each exercise is checked by the rules of §5.2 and gets one of three outcomes, shown in the preview:
-- **Error, not imported:** no name, a `duration` that isn't valid or not longer than 0, or an entry that isn't an object.
+- **Error, not imported:** no name, a `duration` that isn't valid or not longer than 0, an entry that isn't an object, or `tools` that isn't an object, names an unknown tool, or has invalid settings for a tool (a wrong value or an unknown setting).
 - **Imported with warnings:** an unknown tag (left out), an invalid `bpm` (left out), a snippet that isn't a string (left out), a missing duration (default used), or an unknown field (ignored, so a misnamed field like `focus` is noticed).
 - **Duplicate:** an exercise with the same name (ignoring case) already exists, or comes earlier in the same file. Duplicates are not imported unless the user opts in.
 
-The preview lists every exercise with its name, tags, duration and outcome, and a summary of how many will be imported. Nothing is saved until the user confirms.
+The preview lists every exercise with its name, tags, duration, default tools and outcome, and a summary of how many will be imported. Nothing is saved until the user confirms.
 
 ### 12.4 Saving
 - The imported exercises are added to `data.practice.exercises` with a single save (`store()`, §3.2). Existing exercises are never changed.
@@ -481,15 +490,16 @@ Audio tools in the player that help while practising. They're built so more can 
 - At phone width the row wraps and nothing scrolls sideways; a panel takes about two lines.
 
 ### 13.2 Behaviour during a session
-- **Item start:** every tool closes. Nothing sounds until the user presses play in a tool.
+- **Item start:** every tool closes, then the exercise's default tools (§4.3) open with its settings. Nothing sounds until the user presses play in a tool (decided: default tools don't start by themselves).
 - **Item change** (auto-advance, §7.3): every tool stops and closes; changes made during the item are not kept.
 - **Pause:** every tool that is sounding stops. **Resume** restarts exactly those tools. A tool may also be started and stopped while the session is paused.
-- **Stop, completion, or leaving the player:** every tool stops and closes. Coming back (the banner's resume, or a reload, §7.4) opens the player with no tool open.
+- **Stop, completion, or leaving the player:** every tool stops and closes. Coming back (the banner's resume, or a reload, §7.4) opens the player with the exercise's default tools open, silent.
 - The space key stays pause/resume for the session; tools have no keyboard shortcuts of their own.
 - Settings changed in a tool (e.g. the bpm) are never saved to the exercise. The volume of each tool is remembered on the device (browser storage, UI state only).
 - Sound never clicks: every start, stop and volume change is a short fade. A limiter on the combined output keeps tools from clipping. Rhythmic sounds are timed by the audio clock, so they stay steady in a background tab.
 
 ### 13.3 Metronome
 - **Controls:** play/stop, the tempo in bpm (a number field with − and +, 20–300), beats per bar (1–12, default 4), and a row of dots that lights the current beat.
+- **Default settings** (`Exercise.tools.metronome`, §4.3): `beatsPerBar`, a whole number 1–12 (default 4). Anything else is invalid; the tempo isn't a setting.
 - **Tempo:** starts at the exercise's suggested BPM (§4.3), else 80. A change while it plays applies from the next beat, with no gap and no double beat.
 - **Sound:** a short woodblock-like click; the first beat of each bar is accented (higher and louder) when there are 2 or more beats per bar.

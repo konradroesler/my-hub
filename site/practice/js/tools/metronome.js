@@ -4,6 +4,7 @@
 // The clicks are synthesized woodblock-like sounds, rendered once into AudioBuffers. To use a
 // sample instead, decode it with loadSample() from audio.js in sounds().
 import {createScheduler} from './scheduler.js';
+import {isObject} from '../ui/util.js';
 
 export const BPM_MIN = 20, BPM_MAX = 300, BEATS_MAX = 12;
 const DEFAULT_BPM = 80, DEFAULT_BEATS = 4;
@@ -46,6 +47,29 @@ function sounds(ac) {
 export const metronome = {
 	id: 'metronome',
 	label: 'metronome',
+	// Default settings per exercise: only beatsPerBar. The tempo always comes from the exercise's suggested bpm.
+	formFields: settings => `
+		<label class="inline">
+			<select data-tf="beatsPerBar" aria-label="metronome beats per bar">
+				${Array.from({length: BEATS_MAX}, (_, i) => `<option${i + 1 === (settings.beatsPerBar ?? DEFAULT_BEATS) ? ' selected' : ''}>${i + 1}</option>`).join('')}
+			</select>
+			beats per bar
+		</label>
+		<p class="hint">the tempo is the suggested bpm, else ${DEFAULT_BPM}</p>`,
+	readForm: el => ({beatsPerBar: Number(/** @type {HTMLSelectElement} */ (el.querySelector('[data-tf="beatsPerBar"]')).value)}),
+	validate(raw) {
+		if (!isObject(raw)) return {errors: ['settings must be an object, e.g. {"beatsPerBar": 3}']};
+		const errors = [], settings = {};
+		for (const [key, v] of Object.entries(raw)) {
+			if (key === 'beatsPerBar') {
+				if (!(Number.isInteger(v) && v >= 1 && v <= BEATS_MAX)) errors.push(`beatsPerBar must be a whole number from 1 to ${BEATS_MAX}`);
+				else if (v !== DEFAULT_BEATS) settings.beatsPerBar = v;
+			} else if (key === 'bpm') errors.push('no bpm here: the tempo is the exercise\'s "bpm"');
+			else errors.push(`unknown setting "${key}"`);
+		}
+		return errors.length ? {errors} : {settings, errors};
+	},
+	describe: settings => settings.beatsPerBar ? `${settings.beatsPerBar}/bar` : '',
 	mount(el, settings, ctx) {
 		let bpm = clampBpm(ctx.exercise.suggestedBpm ?? DEFAULT_BPM);
 		let beats = Number.isInteger(settings.beatsPerBar) ? Math.min(BEATS_MAX, Math.max(1, settings.beatsPerBar)) : DEFAULT_BEATS;

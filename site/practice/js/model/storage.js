@@ -21,6 +21,7 @@ export const [doc, persist] = await store(STORE_KEY, emptyDocument());
 // 2 → 3: PDF attachments are replaced by an empty snippet. Their files stay in the hub's attachments
 // folder, untouched.
 // 3 → 4: tempo {startBpm, targetBpm, currentBpm} becomes suggestedBpm, the lowest of them (conservative).
+// 4 → 5: every exercise gets tools: {} (no tools open by default).
 function migrate() {
 	if (doc.schemaVersion >= SCHEMA_VERSION) return false;
 	if (doc.schemaVersion < 2) {
@@ -46,6 +47,9 @@ function migrate() {
 			ex.suggestedBpm = bpms.length ? Math.min(...bpms) : null;
 			delete ex.tempo;
 		}
+	}
+	if (doc.schemaVersion < 5) {
+		for (const ex of doc.exercises) ex.tools ??= {};
 	}
 	doc.schemaVersion = SCHEMA_VERSION;
 	return true;
