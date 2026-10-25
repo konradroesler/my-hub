@@ -1088,7 +1088,7 @@ span.slotdur {
 
 .clock {
 	text-align: center;
-	font-size: clamp(3.75rem, 20vw, 7rem);
+	font-size: clamp(2rem, 8vw, 3rem);
 	font-weight: 600;
 	line-height: 1.1;
 	font-variant-numeric: tabular-nums;
@@ -1118,7 +1118,7 @@ span.slotdur {
 }
 
 ul.focus.big {
-	font-size: clamp(1.0rem, 3.5vw, 1.2rem);
+	font-size: 1rem;
 	line-height: 1.45;
 	overflow-wrap: anywhere;
 }
