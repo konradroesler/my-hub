@@ -1158,6 +1158,165 @@ ul.focus.big li + li {
 	overflow-wrap: anywhere;
 }
 
+/* --- practice tools (player, js/tools/) ------------------------------------ */
+/* the chips that open and close the tools, then one compact panel per open tool */
+.tools {
+	margin: 14px 0 18px;
+}
+
+.toolchips {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 6px;
+}
+
+.toolpanels {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-top: 10px;
+}
+
+.toolpanels:empty {
+	display: none;
+}
+
+.toolpanel {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 14px;
+	padding: 8px 14px;
+	background: var(--bg);
+	border: 1px solid var(--line);
+	border-radius: 16px;
+}
+
+.toolname {
+	min-width: 5.5em;
+}
+
+.toolbody {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 14px;
+	flex: 1 1 auto;
+}
+
+input[type=range].toolvol {
+	width: 90px;
+}
+
+/* phones: the panel is a header line (name, the tool's .toolhead items, volume) over its controls */
+@media (max-width: 520px) {
+	.toolpanel {
+		gap: 4px 8px;
+		padding: 8px 10px;
+	}
+
+	.toolbody {
+		display: contents;
+	}
+
+	.toolbody > * {
+		order: 3;
+	}
+
+	.toolname,
+	.toolvol,
+	.toolbody > .toolhead {
+		order: 1;
+	}
+
+	input[type=range].toolvol {
+		margin-left: auto;
+		width: 80px;
+	}
+
+	.toolpanel::after {
+		content: '';
+		order: 2;
+		flex-basis: 100%;
+	}
+}
+
+/* metronome */
+button.pill.mplay {
+	width: 2.6em;
+	padding: 6px 0;
+}
+
+.mbpm,
+.mbeats {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+/* no spinner: − and + do that */
+.mbpm input[type=number] {
+	width: 3.4em;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+	appearance: textfield;
+	-moz-appearance: textfield;
+}
+
+.mbpm input[type=number]::-webkit-inner-spin-button,
+.mbpm input[type=number]::-webkit-outer-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
+}
+
+.mbpm button.icon {
+	font-size: 1.1rem;
+	padding: 2px 8px;
+}
+
+.mdots {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+}
+
+.mdots span {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--lav);
+}
+
+.mdots span.acc {
+	width: 11px;
+	height: 11px;
+}
+
+.mdots span.on {
+	background: var(--lav-ink);
+}
+
+/* phones: the bpm and beats controls fit on one line next to play */
+@media (max-width: 520px) {
+	.mbpm,
+	.mbeats {
+		gap: 2px;
+	}
+
+	.mbpm button.icon {
+		padding: 2px 5px;
+	}
+
+	.mbpm input[type=number] {
+		width: 3.2em;
+	}
+
+	.mbeats select {
+		padding: 5px 4px;
+	}
+}
+
 @media (max-width: 520px) {
 	/* session items: the name on its own line, status, time and button below */
 	.itemrow {

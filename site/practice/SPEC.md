@@ -17,7 +17,7 @@ The app has a single user, and there are no accounts.
 - **Types:** document data shapes with JSDoc `@typedef` comments, not TypeScript files.
 - **Sheet music:** [abcjs](https://abcjs.net) (MIT) draws snippets (§4.3) as SVG. It is vendored as a single file, `vendor/abcjs-basic-min.js`, next to its license, and loaded with a classic `<script>` tag, which defines `window.ABCJS`. It is never loaded from a CDN, so the app works without internet access. To update it, replace that file with the same file from a newer release.
 - **Server:** a small local HTTP server. It serves the static frontend and exposes a minimal storage API (§3.2). It runs on `localhost` only.
-- **Browser features** that may be relied on: `crypto.randomUUID()` (available because `localhost` is a secure context), `fetch`, `File` (for the import, §12), and the Screen Wake Lock API (optional; degrade gracefully).
+- **Browser features** that may be relied on: `crypto.randomUUID()` (available because `localhost` is a secure context), `fetch`, `File` (for the import, §12), the Screen Wake Lock API (optional; degrade gracefully), and the Web Audio API and Web Workers (for the practice tools, §13).
 
 ---
 
@@ -322,11 +322,12 @@ A user can build a session directly by picking exercises, without a routine. The
 
 ## 7. Practice player
 
-The player runs a session item by item. **Once a session has started, the only interactions are pausing/resuming and stopping.** There is no skipping, going back, extending time, rating, or entering notes during a session. Notes and BPM can be added to the log afterwards (§8.3).
+The player runs a session item by item. **Once a session has started, the only interactions with the session are pausing/resuming and stopping.** There is no skipping, going back, extending time, rating, or entering notes during a session. Notes and BPM can be added to the log afterwards (§8.3). The practice tools (§13) can be used freely alongside; they don't change the session.
 
 ### 7.1 Display during an item
 - **Exercise name**, plus a progress indicator (e.g. "3 / 6") and a session time remaining estimate.
 - **Countdown** for the current item, large and readable from a distance.
+- **Practice tools** (§13), below the pause/resume and stop buttons.
 - **Description** of the exercise, above the focus-on bullets, if present.
 - **Focus-on bullets**, shown prominently. This is the main content of the screen.
 - **Tempo:** the suggested BPM, if present.
@@ -389,7 +390,7 @@ Log entries can be edited (note, BPM reached, duration) and deleted. This is whe
 - File attachments of any kind (PDF, audio, images); an exercise's only music is its snippet
 - Playing a snippet back as audio, and a preview or interactive editor for snippets
 - Recording audio
-- Metronome, tuner, drone, or any other audio tools
+- Tuner, drone, or any other audio tools besides the metronome (§13)
 - Repetitions within an item (e.g. "3 × 2 min")
 - Export formats, and import formats other than the native `data.json` and the exercise import of §12
 - Importing sessions, routines or log entries
@@ -466,3 +467,29 @@ The preview lists every exercise with its name, tags, duration and outcome, and 
 
 ### 12.4 Saving
 - The imported exercises are added to `data.practice.exercises` with a single save (`store()`, §3.2). Existing exercises are never changed.
+
+---
+
+## 13. Practice tools
+
+Audio tools in the player that help while practising. They're built so more can be added (drone, playback, chord player); for now there is the metronome.
+
+### 13.1 Where they appear
+- Only in the player while a session is in progress (§7.1), between the pause/resume and stop buttons and the description. Not on the summary or in other views.
+- A row of chips, one per tool, in a fixed order. Pressing a chip opens or closes that tool. With no tool open, only this row shows.
+- Each open tool is a compact panel below the chips, in chip order: the tool's name, its controls and a volume slider. At most one of each tool is open. Closing a tool stops its sound.
+- At phone width the row wraps and nothing scrolls sideways; a panel takes about two lines.
+
+### 13.2 Behaviour during a session
+- **Item start:** every tool closes. Nothing sounds until the user presses play in a tool.
+- **Item change** (auto-advance, §7.3): every tool stops and closes; changes made during the item are not kept.
+- **Pause:** every tool that is sounding stops. **Resume** restarts exactly those tools. A tool may also be started and stopped while the session is paused.
+- **Stop, completion, or leaving the player:** every tool stops and closes. Coming back (the banner's resume, or a reload, §7.4) opens the player with no tool open.
+- The space key stays pause/resume for the session; tools have no keyboard shortcuts of their own.
+- Settings changed in a tool (e.g. the bpm) are never saved to the exercise. The volume of each tool is remembered on the device (browser storage, UI state only).
+- Sound never clicks: every start, stop and volume change is a short fade. A limiter on the combined output keeps tools from clipping. Rhythmic sounds are timed by the audio clock, so they stay steady in a background tab.
+
+### 13.3 Metronome
+- **Controls:** play/stop, the tempo in bpm (a number field with − and +, 20–300), beats per bar (1–12, default 4), and a row of dots that lights the current beat.
+- **Tempo:** starts at the exercise's suggested BPM (§4.3), else 80. A change while it plays applies from the next beat, with no gap and no double beat.
+- **Sound:** a short woodblock-like click; the first beat of each bar is accented (higher and louder) when there are 2 or more beats per bar.

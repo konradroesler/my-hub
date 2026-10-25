@@ -3,11 +3,14 @@
 // The session is saved when it starts, when each item ends, on pause and on stop (SPEC §7.5), and
 // also every CHECKPOINT_SEC while running and when the page is hidden, so a reload can resume it
 // (SPEC §7.4). A session opened that way, or left by navigating away, is paused until resumed.
+// The practice tools (SPEC §13) live in a host made once per player session (tools/host.js); each
+// item start reloads it, pause and resume pass through, and leaving the player destroys it.
 import {doc, persist, now} from '../model/storage.js';
 import {DELETED_EXERCISE, CHECKPOINT_SEC} from '../model/config.js';
 import {showSnippet} from '../ui/snippet.js';
 import {exerciseById, routineById, sessionById, activeSession, playable, itemName, endItem, stopSession} from '../model/session.js';
 import {showSession} from './history.js';
+import {createToolHost} from '../tools/host.js';
 import {esc, fmtDuration} from '../ui/util.js';
 
 /** @typedef {import('../model/types.js').Session} Session */
@@ -19,6 +22,8 @@ import {esc, fmtDuration} from '../ui/util.js';
 /** @type {{session: Session, item: SessionItem, elapsedMs: number, since: number | null, itemStartedAt: number, savedAt: number} | null} */
 let P = null;
 let timer = 0, wakeLock = null;
+/** @type {import('../tools/host.js').ToolHost | null} */
+let tools = null;
 // Id of the session to run right away when the player opens it, instead of opening it paused.
 let autoplay = null;
 
@@ -65,6 +70,7 @@ export function renderPlayer(id) {
 	document.body.classList.add('playing');
 	lockScreen();
 	timer = setInterval(tick, 250);
+	tools = createToolHost();
 	renderItem();
 	return leave;
 }
@@ -77,6 +83,8 @@ function leave() {
 
 function teardown() {
 	clearInterval(timer);
+	tools?.destroy();
+	tools = null;
 	wakeLock?.release().catch(() => { });
 	wakeLock = null;
 	document.body.classList.remove('playing');
@@ -132,12 +140,14 @@ function pause() {
 	tick();
 	if (!P) return;  // the last item just ended
 	P.since = null;
+	tools.pause();
 	save();
 	updateClock();
 }
 
 function resume() {
 	P.since = Date.now();
+	tools.resume();
 	lockScreen();
 	updateClock();
 }
@@ -187,10 +197,13 @@ addEventListener('pagehide', checkpoint);
 
 // --- display ----------------------------------------------------------------
 // An item whose exercise was deleted is played like any other, with a placeholder name (SPEC §7.6).
+// Runs once per item start, which also closes the last item's tools and opens this one's defaults.
+// The tools' element is moved into the new markup, not re-created.
 function renderItem() {
 	const {session, item} = P;
 	const items = playable(session), i = items.indexOf(item);
 	const ex = exerciseById(item.exerciseId);
+	tools.load({suggestedBpm: ex?.suggestedBpm ?? null});
 	const next = items[i + 1];
 	$('plMain').innerHTML = `
 		<div class="plhead">
@@ -205,12 +218,14 @@ function renderItem() {
 			<button class="pill lav" data-act="toggle" id="plToggle"></button>
 			<button class="pill rose" data-act="stop">stop</button>
 		</div>
+		<div id="plToolsSlot"></div>
 		${ex?.description ? `<div class="group sub">description</div><p class="desc">${esc(ex.description)}</p>` : ''}
 		${ex?.focusOn.length ? `<div class="group sub">focus on</div><ul class="focus big">${ex.focusOn.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
 		${ex?.snippet ? '<div class="group sub">snippet</div><div id="plSnippet"></div>' : ''}
 		${ex?.suggestedBpm ? `<div class="facts"><span><span class="group">bpm</span> <b>${ex.suggestedBpm}</b></span></div>` : ''}
 		<p class="upnext"><span class="group">up next</span> ${next ? esc(itemName(next)) : '<span class="soft">nothing, this is the last one</span>'}</p>
 		<p class="keys"><kbd>space</kbd> pause / resume</p>`;
+	$('plToolsSlot').replaceWith(tools.el);
 	if (ex?.snippet) showSnippet($('plSnippet'), ex.snippet);
 	updateClock();
 }

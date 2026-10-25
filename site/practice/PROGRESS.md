@@ -76,7 +76,9 @@ practice/
     │                routines, routine, review, player, history
     ├── dialogs/     the modal dialogs: modal (shared), exercise-form, log-entry, import
     ├── model/       data and logic, no UI: storage, session, types, config, tags
-    └── ui/          shared UI pieces: util, picker, snippet, filter
+    ├── ui/          shared UI pieces: util, picker, snippet, filter
+    └── tools/       the practice tools in the player (SPEC §13): audio, scheduler, tick-worker,
+                     host, registry, metronome
 ```
 
 All modules are native ES modules under `js/`, grouped in the folders above (`js/script.js` stays at the top). They import each other with relative paths (`./name.js` in the same folder, `../model/storage.js` across folders). Put a new module in the folder that fits its role. Most render with HTML template strings (escape with `esc()`) plus event delegation on static containers in `index.html`.
@@ -114,6 +116,7 @@ All modules are native ES modules under `js/`, grouped in the folders above (`js
 - `js/views/routine.js`: routine editor `renderRoutine(id)` and `newRoutine()`. Edits save immediately (no save button), like the tag view: name and description on `change`, slot durations on `change`, reorder (↑/↓), remove and add on click. Filter slots are edited in an inline panel (`panel`: the filter editor for a new or existing slot, or the candidate list to fix a slot); the panel works on a copy and saves on "add slot"/"apply". Any other slot change closes it.
 - `js/views/review.js`: `renderReview(routineId)` generates a session and shows it for review; `renderAdHoc()` is the builder. Both edit the in-memory `planned` session; `edited` holds the items whose duration was changed by hand, which re-roll and swap keep. The routine's session is discarded when the view is left; the ad-hoc draft (`adhoc`) stays until it's started (exercises deleted or archived meanwhile are dropped from it).
 - `js/views/player.js`: the player.
+  - Practice tools: `renderPlayer()` creates a tool host (`tools/host.js`) once per player session. `renderItem()` (once per item start) calls `tools.load()` and moves the host's element into the `#plToolsSlot` placeholder, so re-rendering keeps it; `pause()`/`resume()` pass through; `teardown()` destroys it.
   - `startSession(session)` stores a planned session as `in_progress` (asking first, then stopping any other session in progress) and opens `#play/<id>` running. `renderPlayer(id)` shows an in-progress session (paused unless it was just started or resumed from the banner) or the summary of a finished one. `renderBanner(view)` is the "in progress" card with resume and stop.
   - State `P`: the current item's time is `elapsedMs` plus the time since `since` while running. `tick()` (every 250 ms) ends items whose time is up and carries any time past the end into the next item, so a throttled background tab doesn't lose time.
   - Saved: at start, when an item ends, on pause, on stop, every `CHECKPOINT_SEC` while running, and when the page is hidden. Leaving the view pauses (and so saves).
@@ -130,6 +133,12 @@ All modules are native ES modules under `js/`, grouped in the folders above (`js
   - Sessions: newest first, 20 at a time ("show more"). Each is a `<details>`; its items are paired with their log entries by `sessionEntries()` (entries don't name their item, so they're matched in order by exercise; leftovers are listed at the end).
   - Time per skill: `periodRange()` gives the time range; bars are drawn with plain HTML (one series in `--chart-line`, value at the bar tip, 4px rounded end, hover tooltip per row). Every skill area tag is listed, also with 0:00.
   - Neglected: first 8, "show all".
+- `js/tools/`: the practice tools (SPEC §13). Tool modules import only from `tools/` and `ui/util.js`, never from `model/`; the player passes them plain data. Interfaces in detail: TOOLS-PROGRESS.md.
+  - `audio.js`: the one `AudioContext` (created lazily, resumed from a user gesture) and the master bus: tool channel → master gain → compressor as a limiter → speakers. `audioContext()`, `openChannel(gain)`, `closeChannel(g)` (fade, then disconnect), `ramp(param, value)` (every gain change), `releaseAudio()` (suspends once no channel is open), `loadSample(url)` (decoded, cached by URL).
+  - `scheduler.js`: the lookahead beat clock `createScheduler(ac, onBeat, bpm)`; `tick-worker.js` is the Worker that ticks it every 25 ms.
+  - `registry.js`: `TOOLS` in chip order, and the typedefs `ToolDef`, `ToolContext`, `ToolInstance`.
+  - `host.js`: `createToolHost()`: the chip row and the panels (name, the tool's controls, volume); per-tool volume in `localStorage`. The only module the player uses.
+  - `metronome.js`: the metronome tool; synthesized clicks.
 - `style.css`: all app styles. Colors come only from `../theme.css`.
 
 The applet is listed in the hub launcher (`../index.html`, tint `rose`).
@@ -235,6 +244,7 @@ HUB_SITE=$PWD/site HUB_DATA=$S/hubdata python3 -I $S/test-server.py
 
 Then open `http://127.0.0.1:8001/practice/`. Notes:
 
+- The browser caches CSS and JS modules, so a plain reload may run old code. After editing, `fetch(url, {cache: 'reload'})` each changed file, then reload.
 - Seed data with `load()`/`save()` from the page console, then reload. Navigating to the same URL with a different hash does not reload, so `doc` stays stale.
 - Stub `window.confirm` to test the deletion dialogs. To test the import, create a `new File([json], 'x.json', {type: 'application/json'})` and set it on `#impFile` via `DataTransfer`.
 - To test the snippet fallback, set `window.ABCJS = undefined` and re-render.
