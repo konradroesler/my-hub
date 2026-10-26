@@ -78,7 +78,7 @@ practice/
     ├── model/       data and logic, no UI: storage, session, types, config, tags
     ├── ui/          shared UI pieces: util, picker, snippet, filter
     └── tools/       the practice tools in the player (SPEC §13): audio, scheduler, tick-worker,
-                     host, registry, metronome
+                     host, registry, metronome, drone
 ```
 
 All modules are native ES modules under `js/`, grouped in the folders above (`js/script.js` stays at the top). They import each other with relative paths (`./name.js` in the same folder, `../model/storage.js` across folders). Put a new module in the folder that fits its role. Most render with HTML template strings (escape with `esc()`) plus event delegation on static containers in `index.html`.
@@ -120,6 +120,7 @@ All modules are native ES modules under `js/`, grouped in the folders above (`js
   - `startSession(session)` stores a planned session as `in_progress` (asking first, then stopping any other session in progress) and opens `#play/<id>` running. `renderPlayer(id)` shows an in-progress session (paused unless it was just started or resumed from the banner) or the summary of a finished one. `renderBanner(view)` is the "in progress" card with resume and stop.
   - State `P`: the current item's time is `elapsedMs` plus the time since `since` while running. `tick()` (every 250 ms) ends items whose time is up and carries any time past the end into the next item, so a throttled background tab doesn't lose time.
   - Saved: at start, when an item ends, on pause, on stop, every `CHECKPOINT_SEC` while running, and when the page is hidden. Leaving the view pauses (and so saves).
+  - Display (SPEC §7.1): top row, name, countdown, the "tools" section, then `.plinfo` (description, focus points, snippet, suggested bpm), then pause/resume and stop (`.plcontrols`). Focus mode is the class `focusmode` on `#plMain`, which hides `.plinfo`; `renderItem()` sets it from `focusDefault()` at every item start, and the top row's "○ / ● focus" button (`data-act="focus"`) toggles it. `focusDefault()`/`setFocusDefault()` keep the setting in `localStorage` (`practice.focusMode`, display preference); the review's checkbox `#rvFocus` sets it.
   - Wake lock while a session is in progress, requested again when the page shows. Space toggles pause. The tabs are hidden while playing (`body.playing`).
 - `js/dialogs/modal.js`: `closeOnBackdrop(dialog)`, shared by the three modal dialogs: a click on the backdrop (only when the press also started there) and navigation close it; Escape closes it natively.
 - `js/dialogs/import.js`: the exercise import (SPEC §12), `openImport(done)`. `readImport` (the whole file, `JSON.parse`) and `checkExercise` (one exercise: errors skip it, warnings don't; `tools` is checked by `checkTools` from `tools/registry.js`) build the entries the preview shows; the submit adds the importable ones with one `persist()`.
@@ -140,6 +141,7 @@ All modules are native ES modules under `js/`, grouped in the folders above (`js
   - `registry.js`: `TOOLS` in chip order, the typedefs `ToolDef`, `ToolContext`, `ToolInstance`, and the helpers for an exercise's default tools: `checkTools(raw)` (import validation) and `describeTools(tools)` ("metronome 3/bar"). Also imported by the exercise form, the import and the detail view.
   - `host.js`: `createToolHost()`: the chip row and the panels (name, the tool's controls, volume); per-tool volume in `localStorage`. The only module the player uses.
   - `metronome.js`: the metronome tool; synthesized clicks. Its only default setting is `beatsPerBar`.
+  - `drone.js`: the drone tool; synthesized (detuned saws and a sine per note, a lowpass with a slow LFO), no samples. Its only default setting is `notes` (`["D3", "A3"]`). Note names: `parseNote()` and `noteName()` in the module; the tuning reference `A4` is a constant there (tools don't import `model/config.js`).
 - `style.css`: all app styles. Colors come only from `../theme.css`.
 
 The applet is listed in the hub launcher (`../index.html`, tint `rose`).
@@ -254,6 +256,12 @@ Then open `http://127.0.0.1:8001/practice/`. Notes:
 
 ### Done: one suggested BPM (SPEC §4.3)
 
-- Exercises have `suggestedBpm: number | null` instead of `tempo: {startBpm, targetBpm, currentBpm}`. The form has one "suggested bpm" field; the detail view and the player show "bpm <n>".
+- Exercises have `suggestedBpm: number | null` instead of `tempo: {startBpm, targetBpm, currentBpm}`. The form has one "suggested bpm" field; the detail view and the player show "suggested bpm <n>".
 - `schemaVersion: 4`. `storage.js` migrates 3 → 4 by taking the lowest of the old values (conservative: the start tempo, never the target).
 - The import (SPEC §12) takes `"bpm": 60` instead of a `tempo` object; an old `tempo` field is reported as an unknown field.
+
+### Done: player layout and focus mode (SPEC §7.1)
+
+- The tools are a "tools" section below the countdown (chips left-aligned like the other sections); pause/resume and stop moved to the bottom of the card, further apart. "Up next", the "paused" indicator and the "space pause / resume" hint are gone (space still pauses and resumes). The focus points are 1rem in the player and the detail view.
+- Focus mode (decided by the user): only the tools section shows; the top row, name, countdown and buttons stay. The setting "start every exercise in focus mode" is a checkbox in the review, kept in `localStorage` like the tool volumes (a display preference, not session data), so it needs no schema change and also covers "practise this now".
+- Tested on the real data without writing it (an in-progress session opened paused): both themes, 380px width without horizontal scroll, the toggle, the review checkbox (the player then opens in focus mode).

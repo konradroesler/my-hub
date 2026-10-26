@@ -85,7 +85,7 @@ export const metronome = {
 		const clicks = new Map();
 
 		el.innerHTML = `
-			<button class="pill sage mplay" data-m="play"></button>
+			<button class="pill sage toolplay" data-m="play"></button>
 			<span class="mbpm">
 				<button class="icon" data-m="down" aria-label="slower">−</button>
 				<input type="number" data-m="bpm" min="${BPM_MIN}" max="${BPM_MAX}" step="1" aria-label="beats per minute">

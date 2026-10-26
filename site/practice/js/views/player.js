@@ -27,6 +27,26 @@ let tools = null;
 // Id of the session to run right away when the player opens it, instead of opening it paused.
 let autoplay = null;
 
+// Whether exercises start in focus mode, chosen before a session (review.js). A display preference,
+// so it may live in localStorage.
+const FOCUS_KEY = 'practice.focusMode';
+
+/** Whether each item starts in focus mode. */
+export function focusDefault() {
+	try {
+		return localStorage.getItem(FOCUS_KEY) === '1';
+	} catch {
+		return false;
+	}
+}
+
+/** @param {boolean} on */
+export function setFocusDefault(on) {
+	try {
+		localStorage.setItem(FOCUS_KEY, on ? '1' : '0');
+	} catch { }
+}
+
 const play = id => {
 	autoplay = id;
 	location.hash = '#play/' + id;
@@ -204,30 +224,40 @@ function renderItem() {
 	const items = playable(session), i = items.indexOf(item);
 	const ex = exerciseById(item.exerciseId);
 	tools.load({suggestedBpm: ex?.suggestedBpm ?? null}, ex?.tools ?? {});
-	const next = items[i + 1];
 	$('plMain').innerHTML = `
 		<div class="plhead">
 			<span>${i + 1} / ${items.length}</span>
-			<span id="plState"></span>
+			<button class="plfocus" data-act="focus" title="Show only the tools"></button>
 			<span id="plLeft"></span>
 		</div>
 		<h2 class="plname">${esc(ex?.name ?? DELETED_EXERCISE)}</h2>
 		<div class="clock" id="plClock" role="timer"></div>
 		<div class="bar"><div id="plBar"></div></div>
-		<div class="controls">
+		<div class="group sub">tools</div>
+		<div id="plToolsSlot"></div>
+		<div class="plinfo">
+			${ex?.description ? `<div class="group sub">description</div><p class="desc">${esc(ex.description)}</p>` : ''}
+			${ex?.focusOn.length ? `<div class="group sub">focus on</div><ul class="focus">${ex.focusOn.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+			${ex?.snippet ? '<div class="group sub">snippet</div><div id="plSnippet"></div>' : ''}
+			${ex?.suggestedBpm ? `<div class="facts"><span><span class="group">suggested bpm</span> <b>${ex.suggestedBpm}</b></span></div>` : ''}
+		</div>
+		<div class="controls plcontrols">
 			<button class="pill lav" data-act="toggle" id="plToggle"></button>
 			<button class="pill rose" data-act="stop">stop</button>
-		</div>
-		<div id="plToolsSlot"></div>
-		${ex?.description ? `<div class="group sub">description</div><p class="desc">${esc(ex.description)}</p>` : ''}
-		${ex?.focusOn.length ? `<div class="group sub">focus on</div><ul class="focus big">${ex.focusOn.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
-		${ex?.snippet ? '<div class="group sub">snippet</div><div id="plSnippet"></div>' : ''}
-		${ex?.suggestedBpm ? `<div class="facts"><span><span class="group">bpm</span> <b>${ex.suggestedBpm}</b></span></div>` : ''}
-		<p class="upnext"><span class="group">up next</span> ${next ? esc(itemName(next)) : '<span class="soft">nothing, this is the last one</span>'}</p>
-		<p class="keys"><kbd>space</kbd> pause / resume</p>`;
+		</div>`;
 	$('plToolsSlot').replaceWith(tools.el);
 	if (ex?.snippet) showSnippet($('plSnippet'), ex.snippet);
+	setFocus(focusDefault());
 	updateClock();
+}
+
+// Focus mode: of the item's sections only the tools show. Each item starts in the mode chosen
+// before the session (focusDefault); the toggle in the top row changes it for the current item.
+function setFocus(on) {
+	$('plMain').classList.toggle('focusmode', on);
+	const b = $('plMain').querySelector('.plfocus');
+	b.setAttribute('aria-pressed', String(on));
+	b.textContent = (on ? '● ' : '○ ') + 'focus';
 }
 
 function updateClock() {
@@ -238,7 +268,6 @@ function updateClock() {
 	$('plClock').textContent = fmtDuration(left);
 	$('plBar').style.width = Math.min(100, ms / planned / 10) + '%';
 	$('plLeft').textContent = `${fmtDuration(left + later)} left`;
-	$('plState').textContent = paused ? 'paused' : '';
 	$('plToggle').textContent = paused ? '▶ resume' : '❚❚ pause';
 	$('plMain').classList.toggle('paused', paused);
 }
@@ -261,7 +290,7 @@ function renderSummary(s) {
 	const items = playable(s);
 	const total = items.reduce((sum, i) => sum + i.actualDurationSec, 0);
 	const done = items.filter(i => i.status === 'done').length;
-	$('plMain').classList.remove('paused');
+	$('plMain').classList.remove('paused', 'focusmode');
 	$('plMain').innerHTML = `
 		<h2>${s.status === 'completed' ? 'session complete' : s.status === 'stopped' ? 'session stopped' : 'session not started'}</h2>
 		<p class="summary">${esc(s.name)}</p>
@@ -290,6 +319,7 @@ $('plMain').addEventListener('click', e => {
 	if (!P) return;
 	if (b?.dataset.act === 'toggle') toggle();
 	if (b?.dataset.act === 'stop') stop();
+	if (b?.dataset.act === 'focus') setFocus(!$('plMain').classList.contains('focusmode'));
 });
 
 addEventListener('keydown', e => {

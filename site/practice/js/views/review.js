@@ -10,7 +10,7 @@ import {doc, persist, newId, now} from '../model/storage.js';
 import {DELETED_EXERCISE} from '../model/config.js';
 import {exerciseById, routineById, generateSession, adHocSession, addExercise, nameAdHoc, playable, slotProblem, choicesAt, reroll, assign} from '../model/session.js';
 import {filterSummary} from '../ui/filter.js';
-import {startSession} from './player.js';
+import {startSession, focusDefault, setFocusDefault} from './player.js';
 import {pickList} from '../ui/picker.js';
 import {esc, fmtDuration, parseDuration, plural} from '../ui/util.js';
 
@@ -107,6 +107,7 @@ function render() {
 		<input type="search" id="rvAddSearch" value="${esc(addQuery)}" placeholder="name, description, focus…" aria-label="Search exercises to add">
 		<div class="picklist" id="rvAddPick">${pickList(addQuery)}</div>`}
 		<p class="hint" id="rvMsg" aria-live="polite">${message}</p>
+		<label class="check rvfocus"><input type="checkbox" id="rvFocus" ${focusDefault() ? 'checked' : ''}> start every exercise in focus mode</label>
 		<div class="controls">
 			${routine ? `
 			<button class="pill" data-act="edit">edit routine</button>
@@ -173,6 +174,7 @@ $('rvMain').addEventListener('click', e => {
 
 // Planned duration: m:ss, longer than 0; empty goes back to the slot's or exercise's default.
 $('rvMain').addEventListener('change', e => {
+	if (e.target.id === 'rvFocus') return setFocusDefault(e.target.checked);
 	if (e.target.dataset.act !== 'dur' || !planned) return;
 	const i = +e.target.closest('[data-item]').dataset.item, it = planned.items[i];
 	const sec = parseDuration(e.target.value);

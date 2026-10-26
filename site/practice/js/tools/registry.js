@@ -2,6 +2,7 @@
 // tool implements. To add a tool, write its module and list it here; host.js, the exercise form,
 // the import and the detail view do the rest.
 import {metronome} from './metronome.js';
+import {drone} from './drone.js';
 import {isObject} from '../ui/util.js';
 
 /**
@@ -40,7 +41,7 @@ import {isObject} from '../ui/util.js';
  */
 
 /** @type {ToolDef[]} */
-export const TOOLS = [metronome];
+export const TOOLS = [metronome, drone];
 
 /**
  * Checks an exercise's `tools` ({toolId: settings}, SPEC §4.3) from an import. Unknown tool ids and
@@ -61,6 +62,6 @@ export function checkTools(raw) {
 	return errors.length ? {errors} : {tools, errors};
 }
 
-/** "metronome 3/bar · drone D", in chip order; unknown ids are left out. */
+/** "metronome 3/bar · drone D3 A3", in chip order; unknown ids are left out. */
 export const describeTools = tools => TOOLS.filter(t => t.id in tools)
 	.map(t => [t.label, t.describe(tools[t.id])].filter(Boolean).join(' ')).join(' · ');

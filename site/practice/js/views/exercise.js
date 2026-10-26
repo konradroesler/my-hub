@@ -35,7 +35,7 @@ export function renderExercise(id) {
 		${ex.snippet ? '<div class="group sub">snippet</div><div id="exSnippet"></div>' : ''}
 		<div class="facts">
 			<span><span class="group">duration</span> <b>${fmtDuration(ex.defaultDurationSec)}</b></span>
-			${ex.suggestedBpm ? `<span><span class="group">bpm</span> <b>${ex.suggestedBpm}</b></span>` : ''}
+			${ex.suggestedBpm ? `<span><span class="group">suggested bpm</span> <b>${ex.suggestedBpm}</b></span>` : ''}
 			${tools ? `<span><span class="group">tools</span> <b>${esc(tools)}</b></span>` : ''}
 		</div>
 		<p class="error" id="exError" hidden></p>

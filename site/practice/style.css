@@ -308,7 +308,7 @@ button.tag {
 ul.focus {
 	margin: 0;
 	padding-left: 22px;
-	font-size: 1.15rem;
+	font-size: 1rem;
 	line-height: 1.6;
 }
 
@@ -765,6 +765,10 @@ input[type=date] {
 	margin: 4px 0 0;
 }
 
+.toolfields input[type=text] {
+	width: 11em;
+}
+
 /* the form's tag picker: one group per dimension of the scheme */
 .tagdim + .tagdim {
 	margin-top: 10px;
@@ -1083,6 +1087,12 @@ span.slotdur {
 	display: none;
 }
 
+/* the review's focus mode setting, right above the start button */
+.rvfocus {
+	justify-content: center;
+	margin-bottom: 12px;
+}
+
 /* --- player --------------------------------------------------------------- */
 .plhead {
 	display: flex;
@@ -1093,11 +1103,24 @@ span.slotdur {
 	font-variant-numeric: tabular-nums;
 }
 
-#plState {
+/* the focus mode toggle: plain text like the rest of the line */
+button.plfocus {
+	font: inherit;
+	color: inherit;
+	background: none;
+	border: 0;
+	padding: 0;
+	cursor: pointer;
+}
+
+button.plfocus:hover,
+button.plfocus[aria-pressed=true] {
 	color: var(--lav-ink);
-	text-transform: uppercase;
-	letter-spacing: .06em;
-	font-size: .8rem;
+}
+
+/* focus mode: of the item's sections only the tools show */
+.player.focusmode .plinfo {
+	display: none;
 }
 
 .plname {
@@ -1136,23 +1159,10 @@ span.slotdur {
 	background: var(--soft);
 }
 
-ul.focus.big {
-	font-size: 1rem;
-	line-height: 1.45;
-	overflow-wrap: anywhere;
-}
-
-ul.focus.big li + li {
-	margin-top: 6px;
-}
-
-.upnext {
-	margin: 20px 0 0;
-	overflow-wrap: anywhere;
-}
-
-.upnext .group {
-	margin-right: 6px;
+/* pause / resume and stop, at the bottom of the card, well apart */
+.plcontrols {
+	gap: 8px 28px;
+	margin-top: 24px;
 }
 
 .sumlist {
@@ -1179,14 +1189,9 @@ ul.focus.big li + li {
 
 /* --- practice tools (player, js/tools/) ------------------------------------ */
 /* the chips that open and close the tools, then one compact panel per open tool */
-.tools {
-	margin: 14px 0 18px;
-}
-
 .toolchips {
 	display: flex;
 	flex-wrap: wrap;
-	justify-content: center;
 	gap: 6px;
 }
 
@@ -1212,8 +1217,9 @@ ul.focus.big li + li {
 	border-radius: 16px;
 }
 
+/* wide enough for the longest name ("metronome"), so the controls of all panels line up */
 .toolname {
-	min-width: 5.5em;
+	min-width: 7.5em;
 }
 
 .toolbody {
@@ -1224,8 +1230,10 @@ ul.focus.big li + li {
 	flex: 1 1 auto;
 }
 
+/* stays at the right end, also when it wraps onto a line of its own */
 input[type=range].toolvol {
 	width: 90px;
+	margin-left: auto;
 }
 
 /* phones: the panel is a header line (name, the tool's .toolhead items, volume) over its controls */
@@ -1261,11 +1269,13 @@ input[type=range].toolvol {
 	}
 }
 
-/* metronome */
-button.pill.mplay {
+/* every tool's play/stop button */
+button.pill.toolplay {
 	width: 2.6em;
 	padding: 6px 0;
 }
+
+/* metronome */
 
 .mbpm,
 .mbeats {
@@ -1333,6 +1343,49 @@ button.pill.mplay {
 
 	.mbeats select {
 		padding: 5px 4px;
+	}
+}
+
+/* drone: a pitch and an octave select per note, × to remove it, + to add one */
+.dnotes {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 8px;
+}
+
+.dnote {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+}
+
+.dnote select {
+	padding: 5px 4px;
+}
+
+.dnote button.icon,
+[data-d="add"] {
+	font-size: 1.1rem;
+	padding: 2px 4px;
+}
+
+/* phones: the notes flow on the line of the play button, + goes on the header line */
+@media (max-width: 520px) {
+	.dnotes {
+		display: contents;
+	}
+
+	.dnotes > .dnote {
+		order: 3;
+	}
+
+	.dnote select {
+		padding: 5px 2px;
+	}
+
+	.dnote button.icon {
+		padding: 2px 3px;
 	}
 }
 

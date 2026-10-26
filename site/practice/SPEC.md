@@ -159,7 +159,7 @@ type Exercise = {
 - Notes are not interactive: clicking them does nothing.
 - If abcjs isn't available or throws, the ABC text is shown instead, with the hint "couldn't draw this snippet".
 
-**Tools.** The practice tools (§13) that open in the player when the exercise's item starts, keyed by tool id (`"metronome"`). A key present means "open at item start"; its value holds the tool's default settings, only the fields that differ from the tool's own defaults, so `{}` is valid. The settings of each tool are listed in its section of §13. Example: `{"metronome": {"beatsPerBar": 3}}`. The metronome's tempo is never stored here: it is always `suggestedBpm`. A tool id the app doesn't know is ignored and dropped when the exercise is next saved.
+**Tools.** The practice tools (§13) that open in the player when the exercise's item starts, keyed by tool id (`"metronome"`, `"drone"`). A key present means "open at item start"; its value holds the tool's default settings, only the fields that differ from the tool's own defaults, so `{}` is valid. The settings of each tool are listed in its section of §13. Example: `{"metronome": {"beatsPerBar": 3}, "drone": {"notes": ["D3", "A3"]}}`. The metronome's tempo is never stored here: it is always `suggestedBpm`. A tool id the app doesn't know is ignored and dropped when the exercise is next saved.
 
 ### 4.4 Routine and Slot
 
@@ -265,7 +265,7 @@ A log entry MUST be written whenever an item ends with `actualDurationSec > 0`, 
   - default duration (required; input as minutes and seconds)
   - suggested BPM (optional)
   - snippet (a plain, monospaced `<textarea>` for ABC text). There is no preview and no interactive editor; the result is seen in the detail view after saving.
-  - tools: one checkbox per practice tool (§13), meaning "open by default". A ticked tool shows its default settings below it (the metronome: beats per bar). Unticking hides them; they are not saved.
+  - tools: one checkbox per practice tool (§13), meaning "open by default". A ticked tool shows its default settings below it (the metronome: beats per bar; the drone: its notes as text, e.g. "D3 A3"). Unticking hides them; they are not saved.
 
   The form (create and edit) is a modal dialog over the current page, which is dimmed behind a translucent backdrop. Cancel, a click outside the dialog, or Escape closes it and discards unsaved changes; the backdrop makes leaving the form a deliberate action. Saving writes `data.json` once (§3.2).
 - **Practise this now.** Generates an ad-hoc session with just this exercise and starts the player with it. From then on it behaves like any other session: it is stored, can be resumed, and its log entry references it.
@@ -322,6 +322,8 @@ The input is a Routine. The output is a Session with status `planned`.
 
 Unresolved items MUST be visibly flagged. Starting the session skips them.
 
+Above the start button is the checkbox "start every exercise in focus mode" (§7.1). It is not part of the session.
+
 ### 6.3 Ad-hoc sessions
 A user can build a session directly by picking exercises, without a routine. They can optionally save it as a new routine made of fixed slots.
 
@@ -332,14 +334,20 @@ A user can build a session directly by picking exercises, without a routine. The
 The player runs a session item by item. **Once a session has started, the only interactions with the session are pausing/resuming and stopping.** There is no skipping, going back, extending time, rating, or entering notes during a session. Notes and BPM can be added to the log afterwards (§8.3). The practice tools (§13) can be used freely alongside; they don't change the session.
 
 ### 7.1 Display during an item
-- **Exercise name**, plus a progress indicator (e.g. "3 / 6") and a session time remaining estimate.
+In this order, top to bottom:
+- **Top row:** a progress indicator (e.g. "3 / 6"), the focus mode toggle (§7.2) and a session time remaining estimate, all in small plain text. There is no "paused" indicator; the dimmed countdown and the resume button show it.
+- **Exercise name.**
 - **Countdown** for the current item, large and readable from a distance.
-- **Practice tools** (§13), below the pause/resume and stop buttons.
-- **Description** of the exercise, above the focus-on bullets, if present.
-- **Focus-on bullets**, shown prominently. This is the main content of the screen.
-- **Tempo:** the suggested BPM, if present.
-- **Snippet:** the exercise's snippet drawn as sheet music (§4.3), in the player card below the focus-on bullets, if the exercise has one. abcjs warnings are not shown here.
-- **Up next:** the name of the following item.
+- **Tools:** the practice tools (§13), a section labelled "tools" like the ones below.
+- **Description** of the exercise, if present.
+- **Focus-on bullets**, the main content of the screen, at the normal text size (1rem, as in the exercise detail).
+- **Snippet:** the exercise's snippet drawn as sheet music (§4.3), if the exercise has one. abcjs warnings are not shown here.
+- **Suggested BPM**, if present, labelled "suggested bpm".
+- **Pause / resume and stop** buttons (§7.2) at the bottom of the card, set well apart.
+
+The name of the following item is not shown.
+
+**Focus mode** shows only the tools section of the item: description, focus-on bullets, snippet and suggested BPM are hidden. The top row, name, countdown and buttons stay. Each item starts in focus mode or not according to the setting "start every exercise in focus mode", a checkbox in the review before starting (§6.2); the toggle in the top row changes it for the current item only. The setting is a display preference of the device (browser storage), off by default, and also applies to "practise this now" (§5.1), which has no review.
 
 ### 7.2 Controls
 - **Pause / resume.** Pauses the countdown. Paused time does not count towards `actualDurationSec`.
@@ -360,7 +368,7 @@ The session record and its log entries are saved (`POST /api/data`, via `store()
 ### 7.6 Items whose exercise was deleted
 An item whose exercise was hard-deleted after the session was created (§4.5) is played like any other item. It is not skipped like an unresolved item:
 - Its countdown runs for `plannedDurationSec`. It becomes `done` or `incomplete` as usual, and a log entry is written (§4.6).
-- The player shows the placeholder "This exercise has been deleted." in place of the exercise name, also under *Up next*. There are no focus-on bullets, tempo or snippet to show.
+- The player shows the placeholder "This exercise has been deleted." in place of the exercise name. There are no focus-on bullets, tempo or snippet to show.
 
 ---
 
@@ -397,11 +405,11 @@ Log entries can be edited (note, BPM reached, duration) and deleted. This is whe
 - File attachments of any kind (PDF, audio, images); an exercise's only music is its snippet
 - Playing a snippet back as audio, and a preview or interactive editor for snippets
 - Recording audio
-- Tuner, drone, or any other audio tools besides the metronome (§13)
+- Tuner, or any other audio tools besides the metronome and the drone (§13)
 - Repetitions within an item (e.g. "3 × 2 min")
 - Export formats, and import formats other than the native `data.json` and the exercise import of §12
 - Importing sessions, routines or log entries
-- Settings UI (defaults are constants in a config module)
+- Settings UI (defaults are constants in a config module), except the focus mode setting in the review (§7.1)
 
 ---
 
@@ -441,7 +449,7 @@ Exercises can be imported in bulk from a JSON file. The import checks every exer
       "duration": "5:00",
       "bpm": 60,
       "snippet": "X:1\nL:1/1\nK:C\nC | G | c |]",
-      "tools": {"metronome": {"beatsPerBar": 3}}
+      "tools": {"metronome": {"beatsPerBar": 3}, "drone": {"notes": ["D3"]}}
     }
   ]
 }
@@ -481,10 +489,10 @@ The preview lists every exercise with its name, tags, duration, default tools an
 
 ## 13. Practice tools
 
-Audio tools in the player that help while practising. They're built so more can be added (drone, playback, chord player); for now there is the metronome.
+Audio tools in the player that help while practising. They're built so more can be added (playback, chord player); for now there are the metronome and the drone.
 
 ### 13.1 Where they appear
-- Only in the player while a session is in progress (§7.1), between the pause/resume and stop buttons and the description. Not on the summary or in other views.
+- Only in the player while a session is in progress (§7.1), in the "tools" section below the countdown, above the description. Not on the summary or in other views.
 - A row of chips, one per tool, in a fixed order. Pressing a chip opens or closes that tool. With no tool open, only this row shows.
 - Each open tool is a compact panel below the chips, in chip order: the tool's name, its controls and a volume slider. At most one of each tool is open. Closing a tool stops its sound.
 - At phone width the row wraps and nothing scrolls sideways; a panel takes about two lines.
@@ -503,3 +511,8 @@ Audio tools in the player that help while practising. They're built so more can 
 - **Default settings** (`Exercise.tools.metronome`, §4.3): `beatsPerBar`, a whole number 1–12 (default 4). Anything else is invalid; the tempo isn't a setting.
 - **Tempo:** starts at the exercise's suggested BPM (§4.3), else 80. A change while it plays applies from the next beat, with no gap and no double beat.
 - **Sound:** a short woodblock-like click; the first beat of each bar is accented (higher and louder) when there are 2 or more beats per bar.
+
+### 13.4 Drone
+- **Controls:** play/stop, and per note a pitch (C to B, shown with ♯/♭) and an octave (1–5), with × to remove it while there are several; + adds a note (up to 4): the first of fifth, octave, major third, … above the first note that isn't there yet.
+- **Default settings** (`Exercise.tools.drone`, §4.3): `notes`, a list of 1–4 different notes such as `["D3", "A3"]` (default `["C3"]`). A note is a letter, an optional sharp or flat (`#`/`b` or `♯`/`♭`) and an optional octave from 1 to 5; without an octave it is placed between A2 and G♯3. Notes are stored as written by the app (`"Bb2"`, `"F#3"`). Anything else is invalid. Tuning: A4 = 440 Hz.
+- **Sound:** a warm synthesized tone: per note three slightly detuned sawtooth voices spread across the stereo field and a sine, through a lowpass filter whose cutoff drifts slowly. It fades in (about 0.3 s) and out (about 0.5 s). Changing, adding or removing a note while it sounds crossfades (about 0.2 s), with no click and no gap. The notes share one level, so several together are as loud as one and never clip.
