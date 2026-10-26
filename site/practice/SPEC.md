@@ -489,30 +489,45 @@ The preview lists every exercise with its name, tags, duration, default tools an
 
 ## 13. Practice tools
 
-Audio tools in the player that help while practising. They're built so more can be added (playback, chord player); for now there are the metronome and the drone.
+Audio tools in the player that help while practising: for now the metronome and the drone. They're built so more can be added (planned: playback for transcription and a chord progression player).
 
 ### 13.1 Where they appear
 - Only in the player while a session is in progress (§7.1), in the "tools" section below the countdown, above the description. Not on the summary or in other views.
-- A row of chips, one per tool, in a fixed order. Pressing a chip opens or closes that tool. With no tool open, only this row shows.
-- Each open tool is a compact panel below the chips, in chip order: the tool's name, its controls and a volume slider. At most one of each tool is open. Closing a tool stops its sound.
-- At phone width the row wraps and nothing scrolls sideways; a panel takes about two lines.
+- A row of chips, one per tool, in a fixed order (metronome, drone). Pressing a chip opens or closes that tool; the chip of an open tool shows as pressed. With no tool open, only this row shows.
+- Each open tool is a compact panel below the chips, in chip order (not the order they were opened): the tool's name, its controls and a volume slider. At most one of each tool is open; a drone with several notes is one drone. Closing a tool stops its sound and removes its panel.
+- At desktop width a panel takes about one line. At phone width the row wraps and nothing scrolls sideways; a panel is a header line (name, volume and small status items such as the metronome's beat dots) over its controls, about two lines (a drone with 3–4 notes takes three).
 
 ### 13.2 Behaviour during a session
 - **Item start:** every tool closes, then the exercise's default tools (§4.3) open with its settings. Nothing sounds until the user presses play in a tool (decided: default tools don't start by themselves).
 - **Item change** (auto-advance, §7.3): every tool stops and closes; changes made during the item are not kept.
-- **Pause:** every tool that is sounding stops. **Resume** restarts exactly those tools. A tool may also be started and stopped while the session is paused.
+- **Pause:** every tool that is sounding stops. **Resume** restarts exactly those tools. A tool may also be started and stopped while the session is paused; one started then keeps sounding on resume.
 - **Stop, completion, or leaving the player:** every tool stops and closes. Coming back (the banner's resume, or a reload, §7.4) opens the player with the exercise's default tools open, silent.
 - The space key stays pause/resume for the session; tools have no keyboard shortcuts of their own.
-- Settings changed in a tool (e.g. the bpm) are never saved to the exercise. The volume of each tool is remembered on the device (browser storage, UI state only).
-- Sound never clicks: every start, stop and volume change is a short fade. A limiter on the combined output keeps tools from clipping. Rhythmic sounds are timed by the audio clock, so they stay steady in a background tab.
+- Settings changed in a tool (e.g. the bpm) are never saved to the exercise.
+- **Volume:** one slider per tool, from silent to full, default 70 %. It is perceptual (the gain is the slider value squared), changes are smooth, and the value is remembered per tool on the device (browser storage, UI state only).
 
 ### 13.3 Metronome
-- **Controls:** play/stop, the tempo in bpm (a number field with − and +, 20–300), beats per bar (1–12, default 4), and a row of dots that lights the current beat.
-- **Default settings** (`Exercise.tools.metronome`, §4.3): `beatsPerBar`, a whole number 1–12 (default 4). Anything else is invalid; the tempo isn't a setting.
-- **Tempo:** starts at the exercise's suggested BPM (§4.3), else 80. A change while it plays applies from the next beat, with no gap and no double beat.
-- **Sound:** a short woodblock-like click; the first beat of each bar is accented (higher and louder) when there are 2 or more beats per bar.
+- **Controls:** play/stop, the tempo in bpm (a number field with − and +, which step by 1), beats per bar (a select, 1–12) and a row of dots, one per beat, the first marked as the accent when there are 2 or more.
+- **Default settings** (`Exercise.tools.metronome`, §4.3): `beatsPerBar`, a whole number 1–12 (default 4). Anything else is invalid; the tempo isn't a setting, and a `bpm` key in an import is an error that points to the exercise's own `bpm` (§12.1). In the exercise form it is a select, with the hint that the tempo is the suggested bpm, else 80.
+- **Tempo:** starts at the exercise's suggested BPM (§4.3), else 80, limited to 20–300. A typed value is rounded and limited to 20–300; an empty or invalid one keeps the previous tempo. A change while it plays applies from the next beat, with no gap and no double beat. Changing the beats per bar applies from the next beat too.
+- **Beat dots:** the dot of the current beat lights up when that beat is heard (following the audio clock, corrected for the output latency), so the light never drifts from the sound.
+- **Start and stop:** the first beat comes right after play (about 50 ms) and is the accent. Stop cancels the beats already queued; a click that is sounding rings out (it is only 80 ms long).
+- **Sound:** a short woodblock-like click (a few damped partials of a struck bar plus a very short noise burst for the strike, synthesized once when first played); the first beat of each bar is accented (a fifth higher and louder) when there are 2 or more beats per bar.
 
 ### 13.4 Drone
-- **Controls:** play/stop, and per note a pitch (C to B, shown with ♯/♭) and an octave (1–5), with × to remove it while there are several; + adds a note (up to 4): the first of fifth, octave, major third, … above the first note that isn't there yet.
-- **Default settings** (`Exercise.tools.drone`, §4.3): `notes`, a list of 1–4 different notes such as `["D3", "A3"]` (default `["C3"]`). A note is a letter, an optional sharp or flat (`#`/`b` or `♯`/`♭`) and an optional octave from 1 to 5; without an octave it is placed between A2 and G♯3. Notes are stored as written by the app (`"Bb2"`, `"F#3"`). Anything else is invalid. Tuning: A4 = 440 Hz.
-- **Sound:** a warm synthesized tone: per note three slightly detuned sawtooth voices spread across the stereo field and a sine, through a lowpass filter whose cutoff drifts slowly. It fades in (about 0.3 s) and out (about 0.5 s). Changing, adding or removing a note while it sounds crossfades (about 0.2 s), with no click and no gap. The notes share one level, so several together are as loud as one and never clip.
+- **Controls:** play/stop, and per note a pitch (C to B, shown with ♯/♭) and an octave (1–5), with × to remove it (shown only while there are several notes); + adds a note (hidden at 4 notes): the first of fifth, octave, major third, minor third, fourth, sixth, … above the first note that isn't there yet, an octave lower if it would be above B5. The same note may be chosen twice in the panel.
+- **Default settings** (`Exercise.tools.drone`, §4.3): `notes`, a list of 1–4 different notes such as `["D3", "A3"]` (default `["C3"]`, stored as `{}`). A note is a letter, an optional sharp or flat (`#`/`b` or `♯`/`♭`) and an optional octave from 1 to 5 (C1 to B5); without an octave it is placed between A2 and G♯3. Notes are stored as written by the app, with one fixed spelling per pitch (`C C# D Eb E F F# G Ab A Bb B`, e.g. `"Bb2"`, `"F#3"`). Anything else is invalid, as is a note listed twice. In the exercise form the notes are a text field ("D3 A3", separated by spaces or commas; empty means the default).
+- **Tuning:** equal temperament, A4 = 440 Hz (a constant in the drone module).
+- **Sound:** a warm synthesized tone: per note three slightly detuned sawtooth voices (about −7, 0 and +7 cents) spread across the stereo field and a sine for body, all notes through one lowpass filter (about 1.3 kHz) whose cutoff drifts slowly (about 0.1 Hz). It fades in (about 0.3 s) and out (about 0.5 s). Changing, adding or removing a note while it sounds crossfades (about 0.2 s), with no click and no gap. The notes share one level, so several together are as loud as one and never clip.
+
+### 13.5 Audio and timing
+These rules hold for every tool, also for future ones.
+- **One audio context** for the whole app, created on the first play press and resumed from that press (browsers, iOS Safari above all, keep audio silent unless it starts from a user gesture). Opening a tool, also an exercise's default tools at item start, makes no sound and needs no audio yet.
+- **Signal path:** each open tool has its own channel (a gain, set by its volume slider) → a master gain → a limiter (a compressor at about −6 dB with a high ratio) → the speakers. So tools together never clip.
+- **No clicks:** every start, stop, volume change and note change is a short fade (at least about 10 ms), never an abrupt jump. Closing a tool fades its channel out before it is disconnected.
+- **Timing:** anything rhythmic is scheduled at exact times on the audio clock, never played from a timer. A timer in a Web Worker (which isn't throttled in a background tab) ticks every 25 ms and each tick schedules the beats of the next ~120 ms. Beats missed while the page was stalled are skipped, not played late. So the beat stays steady in a background tab or on a busy page.
+- **Releasing audio:** after the player is left and every channel has faded out, the audio context is suspended, so it doesn't keep the audio hardware busy; the next play press resumes it.
+- **Sounds:** synthesized in the browser; nothing is loaded at runtime, from the internet or otherwise. A tool may use a sample file instead, vendored under `vendor/` with its license, like abcjs (§1); no audio libraries.
+
+### 13.6 Adding a tool
+A tool is a self-contained module listed once, in chip order, in the tool registry. It provides its id (also its key in `Exercise.tools`), its label, its panel controls, and for its default settings: the exercise form fields, validation (used by the form and the import, §12), and a short description for the exercise detail (e.g. "3/bar"). Tools get plain data from the player (the exercise's suggested BPM and default settings) and never read or write stored data themselves. The player, form, import and detail view need no change for a new tool; its SPEC section goes here, and §10 is updated.
