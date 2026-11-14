@@ -81,3 +81,4 @@ Rules:
 - Palette: soft pastel colors.
 - Light and dark theme are both required. `theme.css` defines every color for both; dark applies via `<html data-theme="dark">`, which `base.js` sets from `prefers-color-scheme` until the user toggles it. Check each new applet in both themes.
 - Layout: card-based and centered. Content sits in a single centered column with a max width; each tool or section is a card (padding, rounded corners, subtle shadow or border). It must also work at phone width without horizontal scrolling.
+- Don't use text in the page to explain how it works. How to use the page should be clear from it's design.
