@@ -118,16 +118,193 @@ function render() {
 	if ($('editor').open) renderEditor();
 }
 
-// Temporary plain list of goal cards; step 2 replaces it with the graph of SPEC §6.1.
+// --- graph (SPEC §6.1) ----------------------------------------------------------
+const GAP_X = 20;     // between cards in a row, and between rows of standalone goals
+const GAP_Y = 46;     // between the rows of a group; room for the connections
+const GROUP_GAP = 44; // between groups
+const PASS_W = 14;    // width a connection takes where it passes through a row it skips
+const PAD = 4;        // around the whole graph, so focus rings aren't clipped by the scroller
+
+// Works out the structure of the graph: which goals share a group, and their rows.
+// Returns the connected groups (each a list of rows, top goals first, rows ordered left to
+// right), the standalone goals, and the connections as {from, to, via}.
+// A connection that skips rows gets a "pass" in each of them: a placeholder {pass: true} that
+// sits in the row like a narrow card, so the line has its own lane and isn't hidden by cards.
+// `via` lists a connection's passes from the bottom up. Connections in `ignored` are left out.
+function structure() {
+	const up = new Map(doc.goals.map(g => [g, g.contributesTo.filter(id => !ignored.has(g.id + '>' + id)).map(goalOf)]));
+	const down = new Map(doc.goals.map(g => [g, []]));
+	for (const [g, targets] of up) for (const t of targets) down.get(t).push(g);
+
+	// row of a goal: the longest chain of steps up to a top goal
+	const rowOf = new Map();
+	const row = g => {
+		if (!rowOf.has(g)) rowOf.set(g, up.get(g).length ? 1 + Math.max(...up.get(g).map(row)) : 0);
+		return rowOf.get(g);
+	};
+
+	const seen = new Set(), groups = [], alone = [], links = [];
+	for (const first of doc.goals) {
+		if (seen.has(first)) continue;
+		// collect everything connected to `first`, in either direction
+		const members = new Set([first]), todo = [first];
+		while (todo.length) {
+			const g = todo.pop();
+			for (const n of [...up.get(g), ...down.get(g)]) if (!members.has(n)) {members.add(n); todo.push(n);}
+		}
+		members.forEach(g => seen.add(g));
+		if (members.size === 1) {alone.push(first); continue;}
+		const rows = [];
+		for (const g of doc.goals) if (members.has(g)) (rows[row(g)] ??= []).push(g);
+		// what each goal or pass is linked to in the row above and below, for the ordering
+		const above = new Map(), below = new Map();
+		const link = (lower, upper) => {
+			above.set(lower, [...above.get(lower) || [], upper]);
+			below.set(upper, [...below.get(upper) || [], lower]);
+		};
+		for (const g of members) {
+			for (const t of up.get(g)) {
+				const via = [];
+				let lower = g;
+				for (let r = row(g) - 1; r > row(t); r--) {
+					const pass = {pass: true};
+					rows[r].push(pass);
+					via.push(pass);
+					link(lower, pass);
+					lower = pass;
+				}
+				link(lower, t);
+				links.push({from: g, to: t, via});
+			}
+		}
+		orderRows(rows, above, below);
+		groups.push(rows);
+	}
+	return {groups, alone, links};
+}
+
+// Orders each row by the average position of the goals its goals connect to: one sweep
+// downwards (looking at the goals above), one upwards (looking at the goals below).
+// Positions are in card slots from the middle of the group, since every row is centred.
+function orderRows(rows, above, below) {
+	const pos = new Map();
+	const place = row => row.forEach((g, i) => pos.set(g, i - (row.length - 1) / 2));
+	const sortRow = (row, linked) => {
+		const key = new Map(row.map(g => {
+			const others = linked.get(g) || [];
+			return [g, others.length ? others.reduce((sum, o) => sum + pos.get(o), 0) / others.length : pos.get(g)];
+		}));
+		row.sort((a, b) => key.get(a) - key.get(b));
+		place(row);
+	};
+	rows.forEach(place);
+	for (let r = 1; r < rows.length; r++) sortRow(rows[r], above);
+	for (let r = rows.length - 2; r >= 0; r--) sortRow(rows[r], below);
+}
+
+const svgEl = (tag, attrs) => {
+	const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+	for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+	return node;
+};
+
+// Draws the graph into the graph card: cards first, to measure them, then their positions,
+// then the connections. Positions are computed from scratch every time.
 function renderGoals() {
+	const scrollLeft = $('graph').querySelector('.scroller')?.scrollLeft || 0;
 	if (!doc.goals.length) {
 		$('graph').replaceChildren(el('div', {className: 'empty'},
 			'No goals yet',
 			el('button', {className: 'pill lav', onclick: () => createGoal()}, 'New goal')));
 		return;
 	}
-	$('graph').replaceChildren(el('div', {className: 'goals'}, ...doc.goals.map(goalCard)));
+	const {groups, alone, links} = structure();
+	// DOM order is the layout order, which makes it the Tab order: group by group, row by row
+	const ordered = [...groups.flat(2).filter(g => !g.pass), ...alone];
+	const cards = new Map(ordered.map(g => [g, goalCard(g)]));
+	const svg = svgEl('svg', {class: 'links', 'aria-hidden': 'true'});
+	const canvas = el('div', {className: 'canvas'}, svg, ...cards.values());
+	const scroller = el('div', {className: 'scroller'}, canvas);
+	$('graph').replaceChildren(scroller);
+
+	// measure (one reflow), before anything is positioned
+	const cardW = cards.get(ordered[0]).offsetWidth;
+	const avail = scroller.clientWidth - 2 * PAD;
+	const heightOf = new Map(ordered.map(g => [g, cards.get(g).offsetHeight]));
+
+	// blocks stacked top to bottom: the groups, then the standalone goals, as many per row as fit
+	const blocks = groups.map(rows => ({rows, tree: true}));
+	if (alone.length) {
+		const perRow = Math.max(1, Math.floor((avail + GAP_X) / (cardW + GAP_X)));
+		const rows = [];
+		for (let i = 0; i < alone.length; i += perRow) rows.push(alone.slice(i, i + perRow));
+		blocks.push({rows, tree: false});
+	}
+	const itemW = item => item.pass ? PASS_W : cardW;
+	const span = row => row.reduce((sum, item) => sum + itemW(item) + GAP_X, -GAP_X);
+	const widthOf = block => Math.max(...block.rows.map(span));
+	const width = Math.max(avail, ...blocks.map(widthOf));
+
+	// goal or pass → its box: x and w, y and h; a pass is as tall as its row
+	const at = new Map();
+	let y = PAD;
+	blocks.forEach((block, b) => {
+		if (b) y += GROUP_GAP;
+		block.rows.forEach((row, r) => {
+			if (r) y += block.tree ? GAP_Y : GAP_X;
+			const rowH = Math.max(...row.map(item => heightOf.get(item) || 0));
+			// rows of a tree are centred one by one; standalone rows share a left edge
+			let x = PAD + (width - (block.tree ? span(row) : widthOf(block))) / 2;
+			for (const item of row) {
+				at.set(item, {x, y, w: itemW(item), h: item.pass ? rowH : heightOf.get(item)});
+				if (!item.pass) {
+					cards.get(item).style.left = x + 'px';
+					cards.get(item).style.top = y + 'px';
+				}
+				x += itemW(item) + GAP_X;
+			}
+			y += rowH;
+		});
+	});
+	canvas.style.width = width + 2 * PAD + 'px';
+	canvas.style.height = y + PAD + 'px';
+
+	// connections: from the top of the contributing card up to the bottom of its target,
+	// straight through each pass on the way
+	const marker = svgEl('marker', {id: 'arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto'});
+	marker.append(svgEl('path', {d: 'M0 0L10 5L0 10z'}));
+	svg.append(marker);
+	const mid = box => box.x + box.w / 2;
+	for (const {from, to, via} of links) {
+		let x = mid(at.get(from)), y = at.get(from).y;
+		let d = `M${x} ${y}`;
+		// an S-curve up to (x2, y2), leaving and arriving vertically
+		const curveTo = (x2, y2) => {
+			const bend = (y - y2) / 2;
+			d += `C${x} ${y - bend} ${x2} ${y2 + bend} ${x2} ${y2}`;
+			x = x2; y = y2;
+		};
+		for (const pass of via) {
+			const box = at.get(pass);
+			curveTo(mid(box), box.y + box.h);
+			d += `V${y = box.y}`;
+		}
+		curveTo(mid(at.get(to)), at.get(to).y + at.get(to).h + 3);
+		const path = svgEl('path', {class: 'link', 'marker-end': 'url(#arrow)', d});
+		path.dataset.from = from.id;
+		path.dataset.to = to.id;
+		svg.append(path);
+	}
+	scroller.scrollLeft = scrollLeft;
 }
+
+// the number of standalone goals per row and the centring depend on the width
+let lastWidth = innerWidth;
+addEventListener('resize', () => {
+	if (innerWidth === lastWidth) return;
+	lastWidth = innerWidth;
+	renderGoals();
+});
 
 function goalCard(g) {
 	const done = g.status === 'done';

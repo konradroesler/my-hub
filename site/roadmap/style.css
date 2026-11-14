@@ -24,12 +24,45 @@ header .inline {
 	color: var(--soft);
 }
 
+/* --- graph ------------------------------------------------------------------ */
+/* wider than the hub default: trees grow sideways */
+main {
+	max-width: 1000px;
+}
+
+/* a wide group scrolls inside the card, never the page */
+.scroller {
+	overflow-x: auto;
+	scrollbar-width: thin;
+}
+
+/* script.js sets its size and the position of every card */
+.canvas {
+	position: relative;
+	margin: 0 auto;
+}
+
+.links {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+.links .link {
+	fill: none;
+	stroke: var(--soft);
+	stroke-width: 1.5;
+}
+
+.links marker path {
+	fill: var(--soft);
+}
+
 /* --- goal cards ------------------------------------------------------------- */
-/* temporary plain list until the graph of SPEC §6.1 replaces it (step 2) */
-.goals {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 12px;
+.canvas .goal {
+	position: absolute;
 }
 
 .goal {
@@ -211,6 +244,12 @@ textarea::placeholder {
 }
 
 @media (max-width: 520px) {
+	.goal {
+		width: 140px;
+		font-size: .85rem;
+		padding: 8px 10px;
+	}
+
 	dialog.modal {
 		width: 100%;
 		max-height: 100%;

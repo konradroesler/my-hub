@@ -140,6 +140,7 @@ The page follows the hub's applet design (`CLAUDE.md`, "Applet design"):
 
 - Each connection is a curve from the top edge of the contributing card to the bottom edge of the target card, with an arrowhead at the target.
 - All connections have one neutral colour (`--soft`).
+- A connection that skips rows (A contributes to a goal more than one row up) gets its own narrow lane in each row it passes, next to the cards, so it is never hidden behind a card. The lanes take part in the row ordering like cards do.
 
 **Selection:**
 
