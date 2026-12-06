@@ -1,43 +1,93 @@
+# my-hub
 
-## 1. `server.py` (standard library only)
+[![CI](https://github.com/konradroesler/my-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/konradroesler/my-hub/actions/workflows/ci.yml)
 
-This serves everything in `public/` and stores your state in `data/data.json` through two endpoints.
+A self-hosted personal hub: a collection of small web tools ("applets") that I use every day from my laptop and phone. It is one dependency-free Python server and a static site of plain HTML, CSS and JavaScript, with no framework, no build step and no npm. It runs on my NixOS laptop and is only reachable from my own devices through Tailscale.
 
-It binds to `127.0.0.1`, so nothing on your Wi-Fi network can reach it directly. Only Tailscale (next steps) exposes it, and only to your devices.
+<p>
+  <img src="docs/screenshots/exercise.png" width="49%" alt="Practice app: an exercise with tags, focus points, sheet music snippet and a BPM chart (dark theme)">
+  <img src="docs/screenshots/library.png" width="49%" alt="Practice app: the exercise library with tag chips (light theme)">
+</p>
 
-## 2. NixOS configuration
+## Applets
+
+| | |
+|---|---|
+| **Practice** | A music practice planner and player. An exercise library with a fixed tagging scheme, routines built from fixed exercises or tag filters ("any technique exercise that isn't advanced"), sessions generated from those routines with re-roll and swap, a timed player with a metronome and drone, sheet music snippets in ABC notation, and a practice log with BPM progress and time-per-skill history. About 3,400 lines of vanilla JS in ES modules. |
+| **Tonstufen** | Ear-training drills: random scale-degree sequences in the modes of major, harmonic and melodic minor, played back at a set tempo. |
+| **Todo Board** | A to-do list with notes and keyboard shortcuts. |
+| **Scratchpad** | A blank page for quick notes (not saved). |
+
+<p>
+  <img src="docs/screenshots/index.png" width="38%" alt="The hub's applet list">
+  <img src="docs/screenshots/todoboard.png" width="38%" alt="Todo board (dark theme)">
+  <img src="docs/screenshots/phone.png" width="18%" alt="Practice routines at phone width">
+</p>
+
+## Design decisions
+
+**No dependencies, no build.** The server uses only the Python standard library; the frontend is native ES modules loaded directly by the browser. The one third-party library, [abcjs](https://abcjs.net) for sheet music, is vendored so the app works offline. There is nothing to install and nothing to break on upgrade.
+
+**One JSON document as the database.** All applets share `data/data.json` through `GET`/`POST /api/data`, each under its own top-level key. Writes are atomic (write to a temp file, then `os.replace`). A small `store()` helper in `site/base.js` does load → change my key → save, queues saves so they never overtake each other, and shows "hub offline" instead of silently dropping a change when the laptop is asleep. Binary files go through a separate `/api/attachments` endpoint.
+
+**Private by construction.** The server binds to `127.0.0.1` only; [`tailscale serve`](https://tailscale.com/kb/1312/serve) puts it on my tailnet with HTTPS, and nothing is exposed to the internet. Because a localhost server is still reachable from any website open in my browser, `server.py` also defends against that:
+
+- **DNS rebinding:** requests are answered only for `Host: 127.0.0.1:8000`, `localhost:8000` or a `*.ts.net` name; anything else gets a 403.
+- **Cross-site writes:** a `POST` or `DELETE` whose `Origin` is another site is rejected, so a malicious page can't overwrite the data with a form or `fetch`.
+- **Uploaded files:** attachments are served with `Content-Security-Policy: sandbox` and `nosniff`, so an uploaded HTML or SVG file can't run scripts as the hub. Attachment names are restricted to plain file names (no path traversal), and hidden paths like `/.git` are never served.
+
+**Specified before built.** The practice app was built against a written specification, [`docs/practice-spec.md`](docs/practice-spec.md): data model, generation rules for sessions, edge cases like deleted or archived exercises in a running session, and versioned schema migrations (now at version 5) that upgrade stored data on load.
+
+**Accurate timing in the browser.** The metronome uses a lookahead scheduler: a Web Worker ticks every 25 ms (Worker timers aren't throttled in background tabs), and each tick schedules the next 120 ms of beats at exact `AudioContext` times. Tempo changes take effect on the next beat with no gap or double beat, and after a stall missed beats are skipped rather than played late.
+
+## Tests
+
+```sh
+python3 -m unittest discover -s tests       # server: host and origin checks, data and attachment API
+node --test 'tests/js/*.test.mjs'           # practice app: tags, filters, formatting, beat scheduler
+```
+
+Both run in [CI](.github/workflows/ci.yml) on every push. `nix develop` gives a shell with Python and Node. See [docs/development.md](docs/development.md) for running a throwaway hub with its own data.
+
+## Layout
+
+```
+server.py          the server: static files + /api/data + /api/attachments
+site/              the website (served as-is)
+  base.js, base.css, theme.css   shared helpers, styles, light/dark palette
+  template.html                  starting point for a new applet
+  <applet>/                      one directory per applet
+tests/             server tests (unittest) and JS tests (node:test)
+docs/              practice app spec, development notes, screenshots
+data/              data.json and attachments/ (git-ignored)
+```
+
+## Running it yourself
+
+```sh
+python3 server.py          # http://localhost:8000
+```
+
+`HUB_PORT`, `HUB_DATA` and `HUB_SITE` override the port, data directory and site directory.
+
+On my machine it runs as a systemd user service declared in my NixOS configuration:
 
 ```nix
-services.tailscale.enable = true;
-
 systemd.user.services.my-hub = {
   description = "Personal hub web server";
   wantedBy = [ "default.target" ];
   serviceConfig = {
-    ExecStart = "${pkgs.python3}/bin/python3 %h/my-hub/server.py";
-    WorkingDirectory = "%h/my-hub";
+    ExecStart = "${pkgs.python3}/bin/python3 %h/repos/my-hub/server.py";
+    WorkingDirectory = "%h/repos/my-hub";
     Restart = "on-failure";
   };
 };
 ```
 
-`%h` expands to your home directory. Run `sudo nixos-rebuild switch`, then `systemctl --user start my-hub` the first time; after that, it starts automatically when you log in. Check it with `systemctl --user status my-hub`, and after editing `server.py` restart it with `systemctl --user restart my-hub`. Changes to the HTML, CSS and JS files only need a browser refresh.
+To reach it from a phone, enable MagicDNS and HTTPS certificates in the Tailscale admin console and run `sudo tailscale serve --bg 8000`. The hub is then at `https://<machine>.<tailnet>.ts.net` for devices on the tailnet only. Use `serve`, never `funnel`, which would make it public.
 
-## 3. Tailscale
+Changes under `site/` show up on the next page load; after changing `server.py`, run `systemctl --user restart my-hub`.
 
-1. Run `sudo tailscale up` and sign in.
-2. In the Tailscale admin console, under DNS, turn on **MagicDNS** and **HTTPS certificates**.
-3. Run `sudo tailscale serve --bg 8000`. This setting survives reboots.
+## License
 
-Your site is now at `https://<laptop-name>.<your-tailnet>.ts.net` with a valid certificate. Use **`serve`**, not `funnel`: funnel would make the site public on the internet.
-
-## 4. Your phone
-
-Install the Tailscale app, sign in with the same account, and open the `ts.net` address. "Add to Home Screen" makes it feel like an app. On the laptop itself, you can use either the `ts.net` address or `http://localhost:8000`. Both show the same data, since it lives on the server rather than in the browser.
-
-## Laptop-specific notes
-
-- **Who can access it:** any device signed in to your tailnet, and nothing else. Keep your tailnet just for your own devices, and remove old ones in the admin console. If you ever add someone else's device, Tailscale's access rules let you limit what each device can reach.
-- **When the laptop sleeps,** your phone just can't connect. Have your `load()` and `save()` catch failed requests and show a small "hub offline" message, so you don't think you saved something you didn't.
-- **Simultaneous edits:** if you edit on both devices at the same moment, the last save wins. That's fine for one person.
-- **Backups:** everything is in `~/my-hub/data/data.json`. If `~/my-hub` is a git repo, add `data/` to `.gitignore` and back it up separately, or commit it deliberately if you want history.
+[MIT](LICENSE). abcjs is MIT-licensed; its license is in `site/practice/vendor/`.
