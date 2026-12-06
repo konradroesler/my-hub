@@ -1,4 +1,4 @@
-# my-hub
+# MyHub
 
 [![CI](https://github.com/konradroesler/my-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/konradroesler/my-hub/actions/workflows/ci.yml)
 
