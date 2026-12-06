@@ -13,6 +13,9 @@ Never commit personal data, API keys or secrets.
   - `base.css`, `base.js`: shared styles and helpers (including the theme toggle).
   - `template.html`: starting point for a new applet; copy it to `<name>/index.html`.
   - `<name>/`: one directory per applet, named after the applet.
+- `tests/`: `test_server.py` (unittest) and `js/*.test.mjs` (node:test). Run with `python3 -m unittest discover -s tests` and `node --test 'tests/js/*.test.mjs'`; CI runs both. Add tests for new server behaviour and for pure logic modules.
+- `docs/`: `practice-spec.md` (source of truth for the practice app's behaviour; update it with behaviour changes), `development.md` (throwaway hub, structure), `screenshots/` (used by the README).
+- `flake.nix`: dev shell with python3 and node (`nix develop`, or direnv).
 
 ## Running
 
