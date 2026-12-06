@@ -19,3 +19,9 @@ data/
 # OS
 .DS_Store
 Thumbs.db
+
+# direnv
+.direnv/
+
+# Python
+__pycache__/
