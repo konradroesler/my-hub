@@ -5,7 +5,7 @@ This document specifies a music practice app with two parts:
 1. **Exercise library.** A collection of practice exercises, organised by tags.
 2. **Practice routine planner and player.** You build routines from exercises, generate concrete sessions from them, and play those sessions with a timer.
 
-It is written for implementing agents. Where it says **MUST**, the behaviour is required. **SHOULD** marks a strong default that may be revisited. Anything this document does not decide is listed under *Open questions*. Don't silently invent answers to those; flag them instead.
+It is the implementation contract for the app. Where it says **MUST**, the behaviour is required. **SHOULD** marks a strong default that may be revisited. Anything this document does not decide is listed under *Open questions*. Don't silently invent answers to those; flag them instead.
 
 The app has a single user, and there are no accounts.
 
