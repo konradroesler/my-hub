@@ -10,7 +10,7 @@ SITE = Path(os.environ.get("HUB_SITE", HERE / "site")).expanduser()
 DATA = Path(os.environ.get("HUB_DATA", HERE / "data")).expanduser() / "data.json"
 ATTACHMENTS = DATA.parent / "attachments"
 ATTACHMENTS.mkdir(parents=True, exist_ok=True)
-PORT = 8000
+PORT = int(os.environ.get("HUB_PORT", 8000))
 LOCAL_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 MAX_BODY = 100 * 1024 * 1024
 
@@ -133,4 +133,5 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+if __name__ == "__main__":
+    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
